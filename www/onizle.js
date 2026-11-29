@@ -17,7 +17,7 @@
     var dil = o.dil || K.ayar().belgeDil || K.lang();
     var a = K.antet ? K.antet.rapor(o.antet != null ? o.antet : (r.antet || '')) : null;
     var ad = K.antet ? await K.antet.belgeIcin(a) : { mod: 'yok' };   // ilk sayfaya özel bölüm varsa imgIlk / imgDiger de gelir
-    var cev = o.cevir && K.zeka ? K.zeka.cevirici(dil) : null;
+    var cev = o.cevir && K.zeka ? K.zeka.cevirici(dil, r) : null;
     var model = M.belgeModeli(r, K.ayarB(), dil, cev);
     return { model: model, dil: dil, antet: a, antetVeri: ad, yerlesim: M.yerlesim(ad), html: M.belgeHtml(model, { antet: ad, fontBase: fontBase() }) };
   }
@@ -32,34 +32,25 @@
 
   function ac(r) {
     if (!host) { ui.toast(t('ac.o.yalnizMasaustu'), 'info'); return null; }
-    var o = { dil: K.ayar().belgeDil || K.lang(), antet: r.antet || '', cevir: false };
+    var o = { dil: K.ayar().belgeDil || K.lang(), antet: r.antet || '', cevir: K.ayar().otoCevir !== false };
     var sayfalar = el('div.ac-on-sayfalar'), durum = el('span.ac-status.muted'), sira = 0, sonPdf = null;
     var sDil = K.secim([['tr', 'Türkçe'], ['en', 'English'], ['ar', 'العربية']], o.dil, function (v) { o.dil = v; ciz(); });
     var A = K.antet, vars = A ? A.varsayilan() : null;
     var sAnt = K.secim([['', vars ? t('ac.e.antetVars', { a: vars.ad }) : t('ac.e.antetVarsYok')], ['yok', t('ac.e.antetYok')]].concat((A ? A.liste() : []).map(function (a) { return [a.id, a.ad]; })), o.antet, function (v) { o.antet = v; ciz(); });
-    var cCev = el('input', { type: 'checkbox', id: 'acOnCevir' });
-    cCev.addEventListener('change', async function () {
-      o.cevir = cCev.checked;
-      if (o.cevir && K.zeka) {
-        var liste = M.cevrilecekler(r, K.ayarB());
-        if (K.zeka.eksikler(liste, o.dil).length) {
-          cCev.disabled = true;
-          try {
-            var s = await K.zeka.cevirToplu(liste, o.dil, function (i, n) { durum.textContent = t('ac.o.ceviriliyor', { i: i, n: n }); });
-            if (s.n) ui.toast(t('ac.o.cevrildi', { n: s.n, e: s.engine }));
-          } catch (e) { o.cevir = false; cCev.checked = false; ui.toast(t('ac.o.ceviriYok'), 'error', 8000); }
-          cCev.disabled = false;
-        }
-      }
-      ciz();
-    });
+    var cCev = el('input', { type: 'checkbox', id: 'acOnCevir' }); cCev.checked = o.cevir;
+    cCev.addEventListener('change', function () { o.cevir = cCev.checked; ciz(); });
+    var uyarildi = false;
     async function ciz() {
       var no = ++sira;
       durum.textContent = t('ac.o.hazirlaniyor'); sayfalar.classList.add('bekle');
       try {
-        if (o.cevir && K.zeka && K.zeka.eksikler(M.cevrilecekler(r, K.ayarB()), o.dil).length) {   // dil değişti: yeni dile de çevir
-          try { await K.zeka.cevirToplu(M.cevrilecekler(r, K.ayarB()), o.dil, function (i, n) { if (no === sira) durum.textContent = t('ac.o.ceviriliyor', { i: i, n: n }); }); } catch (e) { ui.toast(t('ac.o.ceviriYok'), 'error', 8000); }
-        }
+        if (o.cevir && K.zeka && K.zeka.eksikVar(r, o.dil)) {   // bütün girdiler (parça adları, açıklamalar, notlar, adlar, eklenen başlıklar) rapor diline
+          try {
+            var s = await K.zeka.raporuCevir(r, o.dil, function (i, n) { if (no === sira) durum.textContent = t('ac.o.ceviriliyor', { i: i, n: n }); });
+            if (s.n && no === sira) ui.toast(t('ac.o.cevrildi', { n: s.n, e: s.engine }));
+          } catch (e) { if (!uyarildi) { uyarildi = true; ui.toast(t('ac.o.ceviriYok'), 'error', 9000); } }
+          if (no !== sira) return;
+        } else if (o.cevir && K.zeka) { try { await K.zeka.etiketleriCevir(o.dil); } catch (e) { } }
         var bytes = await pdf(r, o);
         if (no !== sira) return;
         sonPdf = bytes;

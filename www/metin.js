@@ -72,7 +72,7 @@
     'ac.e.asagi': ["Aşağı taşı", "Move down", "نقل للأسفل"],
     'ac.o.title': ["Önizleme", "Preview", "معاينة"],
     'ac.o.dil': ["Rapor dili", "Report language", "لغة التقرير"],
-    'ac.o.cevir': ["İçeriği rapor diline çevir", "Translate the content into the report language", "ترجمة المحتوى إلى لغة التقرير"],
+    'ac.o.cevir': ["Bütün girdileri rapor diline çevir", "Translate all entries into the report language", "ترجمة جميع الإدخالات إلى لغة التقرير"],
     'ac.o.pdf': ["PDF kaydet", "Save PDF", "حفظ PDF"],
     'ac.o.docx': ["Word (DOCX) kaydet", "Save Word (DOCX)", "حفظ Word (DOCX)"],
     'ac.o.yazdir': ["Yazdır", "Print", "طباعة"],
@@ -238,7 +238,13 @@
     'ac.a.word.sablon': ["Antetin Word şablonunu kullan", "Use the letterhead's Word template", "استخدام قالب Word الخاص بالترويسة"],
     'ac.a.word.gorsel': ["Antet görselini kullan (PDF ile aynı)", "Use the letterhead image (same as PDF)", "استخدام صورة الترويسة (مطابقة لملف PDF)"],
     'ac.a.word.gorselM': ["Word çıktısında antet, PDF'teki gibi görsel olarak sayfaya yerleşir.", "In the Word output the letterhead is placed on the page as an image, as in the PDF.", "في ملف Word توضع الترويسة على الصفحة كصورة، كما في ملف PDF."],
-    'ac.a.wordIlk': ["İlk sayfaya özel bölüm açık olduğundan Word çıktısında da antet görseli kullanılır; böylece o bölüm Word'de de yalnız ilk sayfada görünür.", "Because the first-page-only part is on, the Word output also uses the letterhead image, so that part appears on the first page only in Word too.", "لأن الجزء الخاص بالصفحة الأولى مفعّل، يستخدم ملف Word أيضًا صورة الترويسة، فيظهر ذلك الجزء في الصفحة الأولى فقط في Word كذلك."]
+    'ac.a.wordIlk': ["İlk sayfaya özel bölüm açık olduğundan Word çıktısında da antet görseli kullanılır; böylece o bölüm Word'de de yalnız ilk sayfada görünür.", "Because the first-page-only part is on, the Word output also uses the letterhead image, so that part appears on the first page only in Word too.", "لأن الجزء الخاص بالصفحة الأولى مفعّل، يستخدم ملف Word أيضًا صورة الترويسة، فيظهر ذلك الجزء في الصفحة الأولى فقط في Word كذلك."],
+    'ac.c.asil': ["Asıl girdi: {m}", "Original entry: {m}", "الإدخال الأصلي: {m}"],
+    'ac.c.calisiyor': ["Girdiler {d} diline çevriliyor…", "Translating the entries into {d}…", "جارٍ ترجمة الإدخالات إلى {d}…"],
+    'ac.c.bitti': ["Girdiler {d} dilinde gösteriliyor", "Entries shown in {d}", "تُعرض الإدخالات باللغة {d}"],
+    'ac.c.yok': ["Girdiler çevrilemedi: yapay zekâ anahtarı ekleyin ya da çevrimdışı çeviri paketini kurun.", "The entries could not be translated: add an AI key or install the offline translation package.", "تعذّرت ترجمة الإدخالات: أضف مفتاح ذكاء اصطناعي أو ثبّت حزمة الترجمة غير المتصلة."],
+    'ac.r.otoCevir': ["Girdileri kendiliğinden çevir (ekranda arayüz diline, önizlemede ve dosyada rapor diline)", "Translate entries automatically (on screen into the interface language, in the preview and files into the report language)", "ترجمة الإدخالات تلقائيًا (على الشاشة إلى لغة الواجهة، وفي المعاينة والملفات إلى لغة التقرير)"],
+    'ac.r.otoCevirM': ["Parça adları, açıklamalar, notlar, uçak adı, sorumlu adı ve eklediğiniz başlıklar çevrilir; kişi ve uçak adları harf çevirisiyle yazılır. Kodlar ve numaralar değişmez. Önce çevrim içi yapay zekâ, yoksa çevrimdışı paket kullanılır; çeviriler raporla birlikte saklanır.", "Part names, remarks, notes, the aircraft name, the officer's name and the headings you added are translated; person and aircraft names are transliterated. Codes and numbers do not change. Online AI is used first, otherwise the offline package; translations are stored with the report.", "تُترجم أسماء القطع والملاحظات واسم الطائرة واسم المسؤول والعناوين التي أضفتها؛ وتُكتب أسماء الأشخاص والطائرات بالنقل الحرفي. لا تتغير الرموز والأرقام. يُستخدم الذكاء الاصطناعي عبر الإنترنت أولًا، وإلا فالحزمة غير المتصلة؛ وتُحفظ الترجمات مع التقرير."]
   };
   var D = { tr: {}, en: {}, ar: {} };
   Object.keys(M).forEach(function (k) { D.tr[k] = M[k][0]; D.en[k] = M[k][1]; D.ar[k] = M[k][2]; });

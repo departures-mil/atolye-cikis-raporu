@@ -22,4 +22,7 @@
   eşitleme kullanıcının kendi hesabıyla (kendi anahtarı, kendi özel GitHub deposu); Firebase yok; güncelleme GitHub Releases + FCD1 yama.
 - Eşitleme kuralı: hiçbir kayıt silinmez / üstüne yazılmaz (`FC.lanMerge`); kaybeden hal çakışma yedeğine düşer. Rapor "silme" = arşivleme.
 - Terimler resmî havacılık bakım dilindedir (tr/en/ar); çeviri sözlüğü `www/zeka.js` → `TERIM`.
+- Otomatik çeviri (kullanıcı isteği: "her şeyi çevir"): rapor ekranı girdileri arayüz dilinde, önizleme / PDF / Word rapor dilinde gösterilir. Çeviriler raporda
+  `r.ceviri[dil][kaynak]` olarak saklanır (eşitlenir) + yerel bellek. Uçak ve sorumlu adı harf çevirisi; kodlar çevrilmez. Girdiler genelde Türkçe ve Türkçe
+  harfsiz büyük harfle yazılır ("OSD TELEF OLMUS"): harf/İngilizce sözcük yoksa kaynak dil Türkçe sayılır. Ayarlar → Rapor varsayılanları'ndan kapatılır.
 - Test: `npm test`. Yayın: `node tools/surum.js X.Y.Z` + release-notes.json, main'e gönder → CI yeni sürümü kendiliğinden yayınlar.

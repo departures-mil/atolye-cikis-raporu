@@ -82,7 +82,8 @@ test('belge modeli: Arapça sağdan sola; çeviri yalnız serbest metne uygulan�
   const deg = m.bolum.find((b) => b.id === 'degisen');
   assert.deepStrictEqual(deg.satir[0], ['1', 'المروحة', '2']);
   assert.strictEqual(m.bolum.find((b) => b.id === 'karar').isaretli, true);
-  assert.deepStrictEqual(M.cevrilecekler(r, {}), ['Deneme Hava Aracı', 'Pervane', 'İniş takımı', 'Sert iniş'], 'pasif sütundaki metin çevrilmez');
+  assert.deepStrictEqual(M.cevrilecekler(r, {}), ['Pervane', 'İniş takımı', 'Sert iniş'], 'pasif sütundaki metin çevrilmez; adlar ayrı');
+  assert.deepStrictEqual(M.cevrilecekAdlar(r, {}), ['Deneme Hava Aracı', 'Deneme Sorumlu'], 'uçak ve sorumlu adı harf çevirisine');
   const pn = { duzen: { bolum: [{ id: 'degisen', kolon: [{ id: 'pn', aktif: true }] }] } };
   assert.deepStrictEqual(M.belgeModeli(r, pn, 'ar', cev).bolum.find((b) => b.id === 'degisen').satir[0], ['1', 'PRP-1045', 'المروحة', '2'], 'açılan kod sütunu çevrilmez; kayıtlı sütun sırası önce');
 });

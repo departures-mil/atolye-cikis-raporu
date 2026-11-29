@@ -157,6 +157,11 @@
     var o = { id: s(r.id), no: s(r.no), tarih: /^\d{4}-\d{2}-\d{2}$/.test(s(r.tarih)) ? r.tarih : bugun(), ucak: s(r.ucak), sorumlu: s(r.sorumlu), antet: s(r.antet), bilgi: {}, moduller: {},
       createdAt: s(r.createdAt) || s(r.updatedAt), updatedAt: s(r.updatedAt) || new Date().toISOString() };
     if (r.archived) { o.archived = true; o.archivedAt = r.archivedAt; }
+    if (r.ceviri && typeof r.ceviri === 'object') DILLER.forEach(function (l) {   // rapora ait çeviri belleği: kaynak metin → çeviri
+      var c = r.ceviri[l]; if (!c || typeof c !== 'object') return;
+      o.ceviri = o.ceviri || {}; o.ceviri[l] = {};
+      Object.keys(c).forEach(function (k) { if (typeof c[k] === 'string' && c[k]) o.ceviri[l][k] = c[k]; });
+    });
     if (r.bilgi && typeof r.bilgi === 'object') Object.keys(r.bilgi).forEach(function (k) { if (r.bilgi[k] != null && typeof r.bilgi[k] !== 'object') o.bilgi[k] = s(r.bilgi[k]); });
     var M = r.moduller && typeof r.moduller === 'object' ? r.moduller : {};
     Object.keys(M).forEach(function (id) {
@@ -188,7 +193,7 @@
     D.bilgi.forEach(function (b) {
       if (!b.aktif) return;
       var v = kirp(bilgiDeger(r, b.id));
-      if (b.tur === 'tarih') v = tarihYaz(v); else if (b.tur === 'metin' && b.id !== 'raporNo' && b.id !== 'sorumlu') v = cev(v);
+      if (b.tur === 'tarih') v = tarihYaz(v); else if (b.tur === 'metin' && b.id !== 'raporNo') v = cev(v);   // ad (uçak, sorumlu) da çevrilir: harf çevirisi
       if (b.id === 'ucak') v = v || '—';
       if (v) model.ust.push([maddeAd(b, dil), v]);
     });
@@ -211,11 +216,18 @@
     });
     return model;
   }
+  /* özel adlar (uçak adı, denetleme sorumlusu): çevrilmez, hedef dilin yazısına aktarılır (harf çevirisi) */
+  var ADLAR = ['ucak', 'sorumlu'];
+  function cevrilecekAdlar(r, ayar) {
+    var out = [];
+    duzen(ayar).bilgi.forEach(function (b) { var v = kirp(bilgiDeger(r, b.id)); if (b.aktif && ADLAR.indexOf(b.id) >= 0 && v && /\p{L}/u.test(v) && out.indexOf(v) < 0) out.push(v); });
+    return out;
+  }
   /* bir rapordaki çevrilebilir serbest metinler (metin sütunları, not bölümleri, uçak adı, metin bilgi alanları) — yinelenenler bir kez */
   function cevrilecekler(r, ayar) {
     var out = [], gor = {}, D = duzen(ayar);
     function ekle(v) { v = kirp(v); if (v && !gor[v] && /\p{L}{2,}/u.test(v)) { gor[v] = 1; out.push(v); } }
-    D.bilgi.forEach(function (b) { if (b.aktif && b.tur === 'metin' && b.id !== 'raporNo' && b.id !== 'sorumlu') ekle(bilgiDeger(r, b.id)); });
+    D.bilgi.forEach(function (b) { if (b.aktif && b.tur === 'metin' && ADLAR.indexOf(b.id) < 0 && b.id !== 'raporNo') ekle(bilgiDeger(r, b.id)); });
     D.bolum.forEach(function (m) {
       var x = r.moduller && r.moduller[m.id]; if (!m.aktif || !x || !x.acik) return;
       if (m.tur === 'metin') { var t = s(x.metin).trim(); if (t && !gor[t]) { gor[t] = 1; out.push(t); } }
@@ -341,7 +353,7 @@
   var api = { DILLER: DILLER, BASLIK: BASLIK, SABIT: SABIT, MODUL: MODUL, ALAN: ALAN, KOLON: KOLON, TUR: TUR, VARS_BILGI: VARS_BILGI, VARS_BOLUM: VARS_BOLUM, A4: A4, uid: uid, kirp: kirp,
     duzen: duzen, duzenYalin: duzenYalin, maddeAd: maddeAd, varsAd: varsAd, kolonAd: kolonAd, varsKolonAd: varsKolonAd, aktifKolon: aktifKolon, bilgiDeger: bilgiDeger,
     moduller: moduller, baslik: baslik, modulAcikMi: modulAcikMi, bosModul: bosModul,
-    yeniRapor: yeniRapor, duzelt: duzelt, satirDolu: satirDolu, tarihYaz: tarihYaz, bugun: bugun, siradakiNo: siradakiNo, belgeModeli: belgeModeli, cevrilecekler: cevrilecekler,
+    yeniRapor: yeniRapor, duzelt: duzelt, satirDolu: satirDolu, tarihYaz: tarihYaz, bugun: bugun, siradakiNo: siradakiNo, belgeModeli: belgeModeli, cevrilecekler: cevrilecekler, cevrilecekAdlar: cevrilecekAdlar,
     yerlesim: yerlesim, belgeHtml: belgeHtml, satirAyikla: satirAyikla };
   g.AC_MODEL = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
