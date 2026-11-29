@@ -69,12 +69,14 @@ test('Electron: üç dil, modüler rapor, başlık adı, antet, PDF / Word, öni
       const r = AC.acik();
       const ucak = document.getElementById('acUcak'); ucak.value = 'Deneme Hava Aracı'; ucak.dispatchEvent(new Event('input'));
       document.querySelector('.ac-m-degisen [data-fc-track="ac.e.satirEkle"]').click();
-      const g = document.querySelectorAll('.ac-m-degisen tbody input'); g[0].value = 'Pervane'; g[0].dispatchEvent(new Event('input')); g[1].value = 'PRP-1045'; g[1].dispatchEvent(new Event('input'));
+      const g = document.querySelectorAll('.ac-m-degisen tbody input'); g[0].value = 'Pervane'; g[0].dispatchEvent(new Event('input')); g[1].value = '2'; g[1].dispatchEvent(new Event('input'));
+      o.sutunlar = Array.from(document.querySelectorAll('.ac-m-degisen thead th')).map((th) => th.textContent).filter(Boolean);
+      o.seriSutun = Array.from(document.querySelectorAll('.ac-m-seri thead th')).map((th) => th.textContent).filter(Boolean);
       document.querySelector('.ac-m-eksik .ac-kaldir').click(); await bekle(40);            // "kayıp parça yok": başlık rapordan kaldırılır
       o.kaldirildi = !document.querySelector('.ac-m-eksik') && !!document.querySelector('.ac-cip[data-modul="eksik"]');
       document.getElementById('acKarar').click();
       o.kayit = { ucak: r.ucak, satir: r.moduller.degisen.satir.length, eksik: r.moduller.eksik.acik, karar: r.moduller.karar.isaretli, no: r.no };
-      AC.ortakYaz({ baslik: { kirik: { tr: 'Hasarlı Parçalar' } } });                        // başlık adı ayarlardan değişir
+      AC.ortakYaz({ baslik: { kirik: { tr: 'Hasarlı Parçalar' } } });                        // başlık adı ayarlardan değişir (v1.0.0 biçimi)
       // antet: üstte ve altta koyu bantlı tam sayfa görsel
       const cv = document.createElement('canvas'); cv.width = 420; cv.height = 594; const cx = cv.getContext('2d');
       cx.fillStyle = '#fff'; cx.fillRect(0, 0, 420, 594); cx.fillStyle = '#0e3c78'; cx.fillRect(0, 0, 420, 80); cx.fillRect(0, 554, 420, 40);
@@ -87,6 +89,15 @@ test('Electron: üç dil, modüler rapor, başlık adı, antet, PDF / Word, öni
       const pdf = await AC.onizle.pdf(r, { dil: 'ar' }); o.pdf = String.fromCharCode.apply(null, pdf.subarray(0, 5)) + ' ' + pdf.length;
       const docx = await AC.onizle.docx(r, { dil: 'ar' }); o.docx = String.fromCharCode.apply(null, docx.subarray(0, 2)) + ' ' + docx.length;
       window.__acDosyalar['rapor.pdf'] = b64(pdf); window.__acDosyalar['rapor.docx'] = b64(docx);
+      // ilk sayfaya özel bölüm: üstte bant, ayırıcı çizgi, altında yazılar (besmele gibi), sonra boş içerik alanı
+      const cv2 = document.createElement('canvas'); cv2.width = 840; cv2.height = 1188; const c2 = cv2.getContext('2d');
+      c2.fillStyle = '#fff'; c2.fillRect(0, 0, 840, 1188); c2.fillStyle = '#222'; c2.fillRect(40, 40, 300, 60); c2.fillRect(500, 40, 300, 60);
+      c2.fillStyle = '#999'; c2.fillRect(40, 160, 760, 4); c2.fillStyle = '#111'; c2.fillRect(320, 190, 200, 28); c2.fillStyle = '#d00'; c2.fillRect(380, 260, 80, 24);
+      const png2 = Uint8Array.from(atob(cv2.toDataURL('image/png').split(',')[1]), (c) => c.charCodeAt(0));
+      const a2 = await AC.antet.isle(png2, 'png', 'besmele-antet.png');
+      document.querySelectorAll('.modal-backdrop').forEach((m) => m.remove());
+      const h2 = await AC.onizle.hazirla(r, { dil: 'tr', antet: a2.id });
+      o.ilk = { var: !!a2.ilk, bas: a2.ilkBas, son: a2.ilkSon, ust: a2.ust, html: h2.html.includes('class="ilk"') && h2.html.includes('class="ant tam"'), ust2: h2.yerlesim.ust2 };
       const m = AC.onizle.ac(r); for (let i = 0; i < 60 && !m.el.getAttribute('data-sayfa'); i++) await bekle(250);
       o.onizleme = { sayfa: m.el.getAttribute('data-sayfa'), tuval: document.querySelectorAll('.ac-on-sayfa').length, en: (document.querySelector('.ac-on-sayfa') || {}).width };
       m.close();
@@ -96,6 +107,22 @@ test('Electron: üç dil, modüler rapor, başlık adı, antet, PDF / Word, öni
         { id: r.id, no: r.no, tarih: r.tarih, ucak: 'Eski ad', moduller: {}, updatedAt: '2000-01-01T00:00:00.000Z' }], 'test');
       o.sonra = { n: AC.canli().length, ucak: AC.bul(r.id).ucak };
       o.ayiklama = (await AC.zeka.satirlar('Batarya; LB-6S; B-5521; 1; şişmiş')).rows[0];
+      // Ayarlar → Rapor düzeni: bölümü pasif yap, yer değiştir, yeni bölüm ve sütun ekle
+      AC.ortakYaz({ baslik: null }); AC.go('ayarlar'); await bekle(80);
+      const sw = document.querySelector('tr[data-madde="kirik"] .ac-d-aktif input'); sw.checked = false; sw.dispatchEvent(new Event('change')); await bekle(40);
+      document.querySelector('tr[data-madde="eksik"] .ac-d-sira button[aria-label="' + FC.t('ac.e.yukari') + '"]').click(); await bekle(40);
+      document.querySelector('[data-fc-track="ac.d.bilgiEkle"]').click(); await bekle(40);
+      const yeniAlan = document.activeElement; yeniAlan.value = 'Kuyruk No'; yeniAlan.dispatchEvent(new Event('change')); await bekle(40);
+      document.querySelector('[data-fc-track="ac.d.bolumEkle"]').click(); await bekle(60);
+      document.querySelector('.ac-d-turK input[value="isaret"]').click(); document.querySelector('.modal-footer .btn.primary').click(); await bekle(60);
+      document.querySelector('.ac-d-ac[data-sutun="degisen"]').click(); await bekle(40);
+      document.querySelector('[data-fc-track="ac.d.sutunEkle"]').click(); await bekle(40);
+      const D = AC.duzen();
+      o.duzen = { kirik: D.bolum.find((b) => b.id === 'kirik').aktif, sira: D.bolum.map((b) => b.id).slice(0, 5).join(','), bilgi: D.bilgi.map((b) => AC.M.maddeAd(b, 'tr')).join(','),
+        son: D.bolum.slice(-2).map((b) => b.tur).join(','), sutun: D.bolum.find((b) => b.id === 'degisen').kolon.length };
+      AC.yeni(); await bekle(60);
+      o.yeniKartlar = Array.from(document.querySelectorAll('.ac-modul')).map((k) => k.dataset.modul.replace(/^oz.*/, 'oz'));
+      o.yeniAlan = !!Array.from(document.querySelectorAll('.ac-genel .field-label')).find((x) => x.textContent === 'Kuyruk No');
       o.eksikCeviri = AC.zeka.eksikler(['Pervane', 'PRP-1045 مروحة'], 'ar').length;
     } catch (e) { o.hata = String(e && e.stack || e); }
     document.title = JSON.stringify(o);
@@ -109,6 +136,14 @@ test('Electron: üç dil, modüler rapor, başlık adı, antet, PDF / Word, öni
   assert.strictEqual(t.en.baslik, 'Reports'); assert.strictEqual(t.ar.baslik, 'التقارير'); assert.strictEqual(t.tr.baslik, 'Raporlar');
   ['en', 'ar', 'tr'].forEach((l) => ['ayarlar', 'raporlar'].forEach((p) => assert.ok(t[l][p] >= 1, l + ' / ' + p + ' boş')));
   assert.deepStrictEqual(t.kartlar, ['seri', 'degisen', 'kirik', 'yanik', 'eksik', 'karar'], 'yeni raporda istenen başlıklar');
+  assert.deepStrictEqual(t.sutunlar, ['#', 'Parça Adı', 'Adet', 'Açıklama'], 'P/N ve S/N sütunları yok');
+  assert.deepStrictEqual(t.seriSutun, ['#', 'Seri Numarası (S/N)'], 'Seri Numaraları bölümünde yalnız seri numarası');
+  assert.strictEqual(t.ilk.var, true, 'ayırıcı çizginin altındaki yazılar ilk sayfaya özel bulunur');
+  assert.ok(t.ilk.bas > 39 && t.ilk.bas < 46 && t.ilk.son > 69 && t.ilk.son < 80, 'bölüm sınırları: ' + t.ilk.bas + '–' + t.ilk.son);
+  assert.ok(t.ilk.ust >= t.ilk.son && t.ilk.ust2 < t.ilk.ust && t.ilk.html, 'sonraki sayfalarda içerik daha yukarıdan başlar');
+  assert.deepStrictEqual(t.duzen, { kirik: false, sira: 'seri,degisen,kirik,eksik,yanik', bilgi: 'Rapor No,Tarih,Uçak Adı,Denetleme Sorumlusu,Kuyruk No', son: 'karar,isaret'.split(',').map((x) => x === 'karar' ? 'isaret' : x).join(','), sutun: 6 });
+  assert.deepStrictEqual(t.yeniKartlar, ['seri', 'degisen', 'eksik', 'yanik', 'karar', 'oz'], 'pasif bölüm yok, yeni sıra, yeni işaret kutusu');
+  assert.strictEqual(t.yeniAlan, true, 'yeni bilgi alanı rapor ekranında');
   assert.strictEqual(t.kaldirildi, true, 'başlık rapordan kaldırılır ve geri eklenebilir');
   assert.deepStrictEqual({ ucak: t.kayit.ucak, satir: t.kayit.satir, eksik: t.kayit.eksik, karar: t.kayit.karar }, { ucak: 'Deneme Hava Aracı', satir: 1, eksik: false, karar: true });
   assert.match(t.kayit.no, /^\d{4}-001$/);

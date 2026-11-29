@@ -26,7 +26,28 @@
   async function belgeIcin(a) {
     if (!a) return { mod: 'yok' };
     var d = await dosyalar(a.id);
-    return { mod: a.mod, img: d.img, altImg: d.altImg, ust: a.ust, alt: a.alt, yan: a.yan, ustY: a.ustY, altY: a.altY };
+    var o = { mod: a.mod, img: d.img, altImg: d.altImg, ust: a.ust, alt: a.alt, yan: a.yan, ustY: a.ustY, altY: a.altY, ilk: a.ilk, ilkBas: a.ilkBas, ilkSon: a.ilkSon };
+    return Object.assign(o, await turev(a, o));
+  }
+  /* ilk sayfaya özel bölüm: imgIlk = o bölümün kesiti (yalnız 1. sayfada), imgDiger = o bölümü silinmiş antet (bütün sayfalarda).
+     Silinen şerit, antetin boş içerik alanından (filigran / desen varsa onunla) doldurulur; yoksa beyaz. */
+  var turevler = {};
+  async function turev(a, o) {
+    var Y = M.yerlesim(o);
+    if (!Y.ilk || !o.img) return {};
+    var k = [a.id, a.updatedAt, a.mod, Y.ilk.bas, Y.ilk.son, Y.ust, Y.ustY].join('|');
+    if (turevler[k]) return turevler[k];
+    var img = await gorselYukle(o.img), W = img.naturalWidth, H = img.naturalHeight;
+    var boy = Y.mod === 'tam' ? 297 : (Y.ustY || 210 * H / W), k2 = H / boy;
+    var y0 = Math.max(0, Math.round(Y.ilk.bas * k2)), y1 = Math.min(H, Math.round(Y.ilk.son * k2)), h = Math.max(1, y1 - y0);
+    var c1 = document.createElement('canvas'); c1.width = W; c1.height = H;
+    var x1 = c1.getContext('2d'); x1.drawImage(img, 0, 0);
+    var kaynak = Math.round((Y.ust + 2) * k2);   // içerik alanının başı (ilk sayfada boş olan yer)
+    if (Y.mod === 'tam' && kaynak + h <= H) x1.drawImage(img, 0, kaynak, W, h, 0, y0, W, h);
+    else { x1.fillStyle = '#fff'; x1.fillRect(0, y0, W, h); }
+    var c2 = document.createElement('canvas'); c2.width = W; c2.height = h;
+    c2.getContext('2d').drawImage(img, 0, y0, W, h, 0, 0, W, h);
+    return (turevler[k] = { imgDiger: c1.toDataURL('image/png'), imgIlk: c2.toDataURL('image/png') });
   }
 
   /* ---------------- pdf.js ---------------- */
@@ -87,6 +108,7 @@
     }
     if (enS < 80) return { ust: 45, alt: 28, yan: 18 };
     var k = 297 / o.H, ust = enB * k, alt = (o.H - (enB + enS)) * k;
+    var bosBas = Math.round(enB * k);
     /* yan süsleme: boş bloğun içinde sol/sağ kenardaki mürekkep */
     var sol = 0, sag = 0;
     for (var x = 0; x < 45; x++) {
@@ -98,13 +120,47 @@
       }
       if (ls > enS * 0.02) sol = x + 1; if (rs > enS * 0.02) sag = x + 1;
     }
-    return { ust: Math.round(Math.max(12, ust + 5)), alt: Math.round(Math.max(12, alt + 5)), yan: Math.round(Math.max(18, Math.max(sol, sag) + 6)) };
+    return { ust: Math.round(Math.max(12, ust + 5)), alt: Math.round(Math.max(12, alt + 5)), yan: Math.round(Math.max(18, Math.max(sol, sag) + 6)), _bosBas: bosBas };
   }
-  /* görsel → antet taslağı {mod, img, ust, alt, yan, ustY} */
+  /* İlk sayfaya özel bölümü bul: üstteki yatay ayırıcı çizginin altından içerik alanının başına kadar yazı varsa (besmele, tarih,
+     "raporu hazırlayan" satırları gibi) → {bas, son} mm. Çizgi: satırın %55'inden fazlası koyu. Bulunamazsa null. */
+  /* ince ölçüm (4 piksel / mm): koyu ya da belirgin renkli (kırmızı başlık gibi) pikseller mürekkep sayılır, açık filigran sayılmaz */
+  function olcInce(cv) {
+    var W = 840, H = Math.max(1, Math.round(W * cv.height / cv.width));
+    var k = document.createElement('canvas'); k.width = W; k.height = H;
+    var ctx = k.getContext('2d', { willReadFrequently: true }); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.drawImage(cv, 0, 0, W, H);
+    var d = ctx.getImageData(0, 0, W, H).data, satir = new Array(H).fill(0);
+    for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
+      var i = (y * W + x) * 4, r = d[i], g = d[i + 1], b = d[i + 2];
+      if (0.299 * r + 0.587 * g + 0.114 * b < 200 || Math.max(r, g, b) - Math.min(r, g, b) > 70) satir[y]++;
+    }
+    return { W: W, H: H, satir: satir };
+  }
+  function ilkSayfaBul(cv, sinir) {
+    var o = olcInce(cv), mmPx = o.H / (210 * cv.height / cv.width), es = Math.max(1, Math.round(o.W * 0.003));
+    var lim = Math.min(o.H, Math.round(sinir * mmPx)), cizgi = -1, y;
+    for (y = 0; y < lim; y++) {   // ince (en çok 2,5 mm) ve geniş yatay çizgi; kalın koyu blok (logo, bant) çizgi sayılmaz
+      if (o.satir[y] <= o.W * 0.55) continue;
+      var e = y; while (e + 1 < lim && o.satir[e + 1] > o.W * 0.55) e++;
+      if ((e - y + 1) / mmPx <= 2.5) { cizgi = e; break; }
+      y = e;
+    }
+    if (cizgi < 0 || cizgi > lim * 0.75) return null;
+    var ilkYazi = -1, son = -1;
+    for (y = cizgi + 1; y < lim; y++) if (o.satir[y] > es) { if (ilkYazi < 0) ilkYazi = y; son = y; }
+    if (ilkYazi < 0 || son - ilkYazi < 3) return null;
+    var bas = (cizgi + 1) / mmPx + Math.min(1.5, (ilkYazi - cizgi - 1) / mmPx / 2);
+    return { bas: Math.round(bas * 10) / 10, son: Math.round(Math.min(sinir, (son + 1) / mmPx + 2.5) * 10) / 10 };
+  }
+  /* görsel → antet taslağı {mod, img, ust, alt, yan, ustY, ilk, ilkBas, ilkSon} */
   function taslak(cv) {
-    var oran = cv.height / cv.width, img = cv.toDataURL('image/png');
-    if (oran > 1.2) return Object.assign({ mod: 'tam', img: img }, tamSayfaBosluk(cv));
-    return { mod: 'ust', img: img, ustY: Math.round(Math.min(120, 210 * oran) * 10) / 10, yan: 18 };
+    var oran = cv.height / cv.width, img = cv.toDataURL('image/png'), a;
+    if (oran > 1.2) { a = Object.assign({ mod: 'tam', img: img }, tamSayfaBosluk(cv)); }
+    else a = { mod: 'ust', img: img, ustY: Math.round(Math.min(120, 210 * oran) * 10) / 10, yan: 18 };
+    var ilk = ilkSayfaBul(cv, a.mod === 'tam' ? (a._bosBas || a.ust - 5) + 3 : a.ustY);
+    if (ilk) { a.ilk = true; a.ilkBas = ilk.bas; a.ilkSon = ilk.son; if (a.mod === 'tam' && a.ust < ilk.son + 4) a.ust = Math.ceil(ilk.son + 4); }
+    delete a._bosBas;
+    return a;
   }
 
   /* ---------------- ekleme ---------------- */
@@ -166,13 +222,19 @@
 
   /* ---------------- düzenleme penceresi ---------------- */
   /* küçük A4 önizleme: antet görseli + içerik alanı (mavi) */
-  function kucukOnizleme(a, d, olcek) {
+  /* sonraki: true → 2. ve sonraki sayfalar (ilk sayfaya özel bölüm gizli, içerik daha yukarıdan başlar) */
+  function kucukOnizleme(a, d, olcek, sonraki) {
     var Y = M.yerlesim(Object.assign({}, a, { img: d.img, altImg: d.altImg })), s = olcek || 1.6;
     var sayfa = el('div.ac-a4', { style: 'width:' + 210 * s + 'px;height:' + 297 * s + 'px' });
     if (Y.mod === 'tam' && d.img) sayfa.appendChild(el('img', { src: d.img, alt: '', style: 'position:absolute;inset:0;width:100%;height:100%' }));
     if (Y.mod === 'ust' && d.img) sayfa.appendChild(el('img', { src: d.img, alt: '', style: 'position:absolute;top:0;left:0;width:100%;height:' + Y.ustY * s + 'px;object-fit:contain' }));
     if (Y.mod === 'ust' && d.altImg) sayfa.appendChild(el('img', { src: d.altImg, alt: '', style: 'position:absolute;bottom:0;left:0;width:100%;height:' + Y.altY * s + 'px;object-fit:contain' }));
-    sayfa.appendChild(el('div.ac-a4-ic', { style: 'top:' + Y.ust * s + 'px;bottom:' + Y.alt * s + 'px;left:' + Y.yan * s + 'px;right:' + Y.yan * s + 'px' }, [el('span', { text: t('ac.a.icerik') })]));
+    if (Y.ilk) {
+      var bant = 'top:' + Y.ilk.bas * s + 'px;height:' + (Y.ilk.son - Y.ilk.bas) * s + 'px';
+      sayfa.appendChild(el(sonraki ? 'div.ac-a4-gizli' : 'div.ac-a4-ilk', { style: bant }));
+    }
+    var ust = sonraki ? Y.ust2 : Y.ust;
+    sayfa.appendChild(el('div.ac-a4-ic', { style: 'top:' + ust * s + 'px;bottom:' + Y.alt * s + 'px;left:' + Y.yan * s + 'px;right:' + Y.yan * s + 'px' }, [el('span', { text: t('ac.a.icerik') })]));
     return sayfa;
   }
   async function duzenle(id) {
@@ -184,7 +246,12 @@
       i.addEventListener('input', function () { var v = parseFloat(i.value); if (isFinite(v)) { a[k] = Math.max(min, Math.min(max, v)); cizOn(); } });
       return K.alan(etiket, i);
     }
-    function cizOn() { sol.innerHTML = ''; sol.appendChild(kucukOnizleme(a, d)); }
+    function cizOn() {
+      sol.innerHTML = '';
+      var ilkVar = !!M.yerlesim(Object.assign({}, a, { img: d.img, altImg: d.altImg })).ilk;
+      sol.appendChild(el('figure.ac-a-on', null, [kucukOnizleme(a, d, ilkVar ? 1.15 : 1.6), ilkVar ? el('figcaption', { text: t('ac.a.sayfa1') }) : null]));
+      if (ilkVar) sol.appendChild(el('figure.ac-a-on', null, [kucukOnizleme(a, d, 1.15, true), el('figcaption', { text: t('ac.a.sayfa2') })]));
+    }
     function cizForm() {
       form.innerHTML = '';
       var iAd = K.girdi(a.ad); iAd.addEventListener('input', function () { a.ad = iAd.value; });
@@ -201,7 +268,23 @@
       satir.push(sayi('yan', t('ac.a.yan'), 8, 40));
       form.appendChild(el('div.ac-form', null, satir));
       form.appendChild(el('p.field-hint', { text: t('ac.a.ipucu') }));
-      if (a.docx) form.appendChild(el('div.notice.info', { text: t('ac.a.docxNot') }));
+      if (d.img) {
+        var cIlk = el('input', { type: 'checkbox', id: 'acIlkSayfa' }); cIlk.checked = !!a.ilk;
+        cIlk.addEventListener('change', function () {
+          a.ilk = cIlk.checked;
+          if (a.ilk && !(a.ilkSon > a.ilkBas)) { var u = a.mod === 'tam' ? (a.ust || 45) : (a.ustY || 35); a.ilkBas = Math.max(0, Math.round(u * 0.55)); a.ilkSon = Math.max(a.ilkBas + 5, u - 4); }
+          cizForm(); cizOn();
+        });
+        form.appendChild(el('label.check.ac-a-ilk', null, [cIlk, el('span', { text: t('ac.a.ilk') })]));
+        if (a.ilk) {
+          form.appendChild(el('div.ac-form', null, [sayi('ilkBas', t('ac.a.ilkBas'), 0, 290), sayi('ilkSon', t('ac.a.ilkSon'), 1, 297)]));
+          form.appendChild(el('p.field-hint', { text: t('ac.a.ilkM') }));
+        }
+      }
+      if (a.docx) {
+        form.appendChild(K.alan(t('ac.a.word'), K.secim([['sablon', t('ac.a.word.sablon')], ['gorsel', t('ac.a.word.gorsel')]], a.wordGorsel ? 'gorsel' : 'sablon', function (v) { a.wordGorsel = v === 'gorsel'; cizForm(); })));
+        form.appendChild(el('div.notice.info', { text: a.ilk && !a.wordGorsel ? t('ac.a.wordIlk') : a.wordGorsel ? t('ac.a.word.gorselM') : t('ac.a.docxNot') }));
+      }
     }
     cizForm(); cizOn();
     ui.modal({ title: t('ac.a.duzenle') + ' — ' + a0.ad, icon: 'resim', cls: 'ac-a-modal', body: el('div.ac-a-duzen', null, [sol, form]),
@@ -230,7 +313,7 @@
             kucuk,
             el('div.ac-antet-bilgi', null, [
               el('b', { text: a.ad }),
-              el('div.ac-rozet', null, [a.id === vars ? el('span.badge.ac-vars', { html: icon('check') + esc(t('ac.a.varsayilan')) }) : null, el('span.badge', { text: String(a.tur || '').toUpperCase() }), a.docx ? el('span.badge', { text: t('ac.a.sablon') }) : null]),
+              el('div.ac-rozet', null, [a.id === vars ? el('span.badge.ac-vars', { html: icon('check') + esc(t('ac.a.varsayilan')) }) : null, el('span.badge', { text: String(a.tur || '').toUpperCase() }), a.docx ? el('span.badge', { text: t('ac.a.sablon') }) : null, a.ilk ? el('span.badge', { text: t('ac.a.ilkRozet') }) : null]),
               el('div.ac-row', null, [
                 a.id === vars ? null : el('button.btn.small', { type: 'button', 'data-fc-track': 'ac.a.vars', text: t('ac.a.varsayilanYap'), onclick: function () { yaz(liste(), a.id); } }),
                 el('button.btn.small', { type: 'button', text: t('ac.a.duzenle'), onclick: function () { duzenle(a.id); } }),
@@ -248,6 +331,6 @@
     return c;
   }
 
-  K.antet = { liste: liste, getir: getir, varsayilan: varsayilan, rapor: rapor, belgeIcin: belgeIcin, dosyalar: dosyalar, ekle: ekle, isle: isle, sil: sil, duzenle: duzenle, card: card,
+  K.antet = { liste: liste, getir: getir, varsayilan: varsayilan, rapor: rapor, belgeIcin: belgeIcin, ilkSayfaBul: ilkSayfaBul, kucukOnizleme: kucukOnizleme, dosyalar: dosyalar, ekle: ekle, isle: isle, sil: sil, duzenle: duzenle, card: card,
     pdfSayfalari: pdfSayfalari, taslak: taslak, tamSayfaBosluk: tamSayfaBosluk };
 })();

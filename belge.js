@@ -53,9 +53,11 @@ function tablo(rows, widths, rtl) {
   return new d.Table({ rows, columnWidths: widths, width: { size: widths.reduce((a, b) => a + b, 0), type: d.WidthType.DXA }, layout: d.TableLayoutType.FIXED, visuallyRightToLeft: !!rtl,
     alignment: d.AlignmentType.CENTER });
 }
-/* sütun genişlikleri (twip): sıra ve adet dar, kod sütunları orta, ad ve açıklama geri kalanı paylaşır */
+/* sütun genişlikleri (twip): sıra ve sayı dar, kod sütunları orta (yalnız kod varsa esner), metin sütunları geri kalanı paylaşır */
 function genislikler(kolon, toplam) {
-  const pay = kolon.map((c) => c.k === 'sira' ? 7 : c.k === 'adet' ? 9 : c.k === 'pn' || c.k === 'sn' ? 20 : c.k === 'no' ? 40 : c.k === 'not' ? 24 : 0);
+  const tur = (c) => c.tur || ({ sira: 'sira', adet: 'sayi', pn: 'kod', sn: 'kod', no: 'kod' }[c.k]) || 'metin';
+  const kodN = kolon.filter((c) => tur(c) === 'kod').length, metinN = kolon.filter((c) => tur(c) === 'metin').length;
+  const pay = kolon.map((c) => { const t = tur(c); return t === 'sira' ? 7 : t === 'sayi' ? 10 : t === 'kod' ? (metinN ? 20 : 0) : c.k === 'not' && kodN ? 24 : 0; });
   const sabit = pay.reduce((a, b) => a + b, 0), esnek = pay.filter((p) => !p).length;
   const w = pay.map((p) => Math.floor(toplam * (p || (100 - sabit) / Math.max(1, esnek)) / 100));
   w[w.length - 1] += toplam - w.reduce((a, b) => a + b, 0);
@@ -67,8 +69,10 @@ function govde(model, genislik) {
   out.push(para(model.baslik, { rtl, align: d.AlignmentType.CENTER, bold: true, size: 30, after: 200 }));
   const wk = Math.floor(genislik * 0.32), wv = genislik - wk;
   out.push(tablo(model.ust.map((u) => new d.TableRow({ cantSplit: true, children: [hucre(u[0], { w: wk, rtl, bold: true, fill: 'EEF1F5' }), hucre(u[1], { w: wv, rtl })] })), [wk, wv], rtl));
-  model.bolum.forEach((b) => {
-    out.push(para(b.baslik, { rtl, bold: true, size: 23, before: 260, after: 90, keepNext: true }));
+  model.bolum.forEach((b, bi) => {
+    const ardKarar = b.tur === 'karar' && bi > 0 && model.bolum[bi - 1].tur === 'karar';   // art arda işaret kutuları tek "Karar" başlığı altında
+    if (ardKarar) out.push(para('', { rtl, size: 8 }));
+    else out.push(para(b.baslik, { rtl, bold: true, size: 23, before: 260, after: 90, keepNext: true }));
     if (b.tur === 'karar') {
       const kut = new d.TextRun({ text: b.isaretli ? '☑' : '☐', font: { ascii: 'Segoe UI Symbol', hAnsi: 'Segoe UI Symbol', cs: 'Segoe UI Symbol', eastAsia: 'Segoe UI Symbol' }, size: 30 });
       const p = para('', { rtl, keepLines: true, children: [kut, run('  ', { size: 23 }), run(b.metin, { bold: true, size: 23 })] });
@@ -101,19 +105,27 @@ async function docxUret(model, opt) {
   const Y = opt.yerlesim || { mod: 'yok', ust: 20, alt: 18, yan: 18 };
   if (opt.sablon) { try { return await sablonaYaz(model, opt.sablon); } catch (e) { /* şablon bozuksa görselli üretime düş */ } }
   const genislik = MM(210 - 2 * Y.yan);
-  const ustC = [], altC = [];
-  if (Y.mod === 'tam' && opt.img) ustC.push(sabitResim(opt.img, opt.imgMime, { x: 0, y: 0, w: 210, h: 297 }));
-  if (Y.mod === 'ust' && opt.img) ustC.push(sabitResim(opt.img, opt.imgMime, kutuyaSigdir(opt.img, 210, Y.ustY, 0)));
-  if (Y.mod === 'ust' && opt.altImg) ustC.push(sabitResim(opt.altImg, opt.altMime, kutuyaSigdir(opt.altImg, 210, Y.altY, 297 - Y.altY)));
-  if (!ustC.length) ustC.push(new d.Paragraph({ children: [] }));
-  altC.push(new d.Paragraph({ children: [] }));
+  /* ilk sayfaya özel antet bölümü: Word'ün "ilk sayfa farklı" üstbilgisi — ilk sayfada tam antet, sonrakilerde o bölüm silinmiş antet */
+  const ilk = !!(Y.ilk && opt.imgDiger && opt.img);
+  const ust2 = ilk ? (Y.ust2 || Y.ust) : Y.ust;
+  function antetC(img) {
+    const c = [];
+    if (Y.mod === 'tam' && img) c.push(sabitResim(img, 'image/png', { x: 0, y: 0, w: 210, h: 297 }));
+    if (Y.mod === 'ust' && img) c.push(sabitResim(img, 'image/png', kutuyaSigdir(img, 210, Y.ustY, 0)));
+    if (Y.mod === 'ust' && opt.altImg) c.push(sabitResim(opt.altImg, opt.altMime, kutuyaSigdir(opt.altImg, 210, Y.altY, 297 - Y.altY)));
+    if (!c.length) c.push(new d.Paragraph({ children: [] }));
+    return c;
+  }
+  const bos = () => new d.Footer({ children: [new d.Paragraph({ children: [] })] });
+  const ara = ilk && Y.ust - ust2 > 0.5 ? [new d.Paragraph({ children: [], spacing: { before: 0, after: 0, line: MM(Y.ust - ust2), lineRule: 'exact' } })] : [];
   const doc = new d.Document({
     creator: 'Atölye Çıkış Raporu', title: model.baslik,
     styles: { default: { document: { run: { font: FONT, size: 21 } } } },
     sections: [{
-      properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: MM(Y.ust), bottom: MM(Y.alt), left: MM(Y.yan), right: MM(Y.yan), header: 0, footer: 0 } } },
-      headers: { default: new d.Header({ children: ustC }) }, footers: { default: new d.Footer({ children: altC }) },
-      children: govde(model, genislik)
+      properties: { titlePage: ilk, page: { size: { width: 11906, height: 16838 }, margin: { top: MM(ust2), bottom: MM(Y.alt), left: MM(Y.yan), right: MM(Y.yan), header: 0, footer: 0 } } },
+      headers: ilk ? { first: new d.Header({ children: antetC(opt.img) }), default: new d.Header({ children: antetC(opt.imgDiger) }) } : { default: new d.Header({ children: antetC(opt.img) }) },
+      footers: ilk ? { first: bos(), default: bos() } : { default: bos() },
+      children: ara.concat(govde(model, genislik))
     }]
   });
   return d.Packer.toBuffer(doc);
@@ -268,8 +280,10 @@ function install(o) {
   })));
   ipcMain.handle('belge:docx', async (e, o) => {
     o = o || {};
-    const a = o.antetId ? oku(o.antetId) : null;
-    const buf = await docxUret(o.model, { yerlesim: o.yerlesim, img: a && a.img, imgMime: 'image/png', altImg: a && a.altImg, altMime: 'image/png', sablon: a && o.sablon !== false ? a.docx : null });
+    const a = o.antetId ? oku(o.antetId) : null, g = o.gorsel || {};
+    const ilkSayfa = dataUrlBuf(g.img), diger = dataUrlBuf(g.imgDiger);
+    const buf = await docxUret(o.model, { yerlesim: o.yerlesim, img: ilkSayfa ? ilkSayfa.buf : a && a.img, imgMime: 'image/png', imgDiger: diger ? diger.buf : null,
+      altImg: a && a.altImg, altMime: 'image/png', sablon: a && o.sablon ? a.docx : null });
     return new Uint8Array(buf);
   });
   ipcMain.handle('belge:kaydet', async (e, o) => {

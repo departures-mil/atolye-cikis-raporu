@@ -16,7 +16,7 @@
     o = o || {};
     var dil = o.dil || K.ayar().belgeDil || K.lang();
     var a = K.antet ? K.antet.rapor(o.antet != null ? o.antet : (r.antet || '')) : null;
-    var ad = K.antet ? await K.antet.belgeIcin(a) : { mod: 'yok' };
+    var ad = K.antet ? await K.antet.belgeIcin(a) : { mod: 'yok' };   // ilk sayfaya özel bölüm varsa imgIlk / imgDiger de gelir
     var cev = o.cevir && K.zeka ? K.zeka.cevirici(dil) : null;
     var model = M.belgeModeli(r, K.ayarB(), dil, cev);
     return { model: model, dil: dil, antet: a, antetVeri: ad, yerlesim: M.yerlesim(ad), html: M.belgeHtml(model, { antet: ad, fontBase: fontBase() }) };
@@ -24,7 +24,10 @@
   async function pdf(r, o) { var h = await hazirla(r, o); return host.pdf(h.html); }
   async function docx(r, o) {
     var h = await hazirla(r, o);
-    return host.docx({ model: h.model, antetId: h.antet ? h.antet.id : null, yerlesim: h.yerlesim });
+    var a = h.antet, ad = h.antetVeri || {};
+    /* Word anteti: çıktı şablonun üzerine yazılır — ilk sayfaya özel bölüm açıksa ya da "antet görseli" seçildiyse görsel kullanılır */
+    var sablon = !!(a && a.docx && !a.wordGorsel && !h.yerlesim.ilk);
+    return host.docx({ model: h.model, antetId: a ? a.id : null, yerlesim: h.yerlesim, sablon: sablon, gorsel: h.yerlesim.ilk ? { img: ad.img, imgDiger: ad.imgDiger } : null });
   }
 
   function ac(r) {

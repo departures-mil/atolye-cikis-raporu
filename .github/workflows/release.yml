@@ -1,12 +1,14 @@
 # Atölye Çıkış Raporu — test → Windows derlemesi (NSIS kurulum + app.asar) → GitHub Release (ortak çekirdek, delta yamalar).
-# Yayın: package.json sürümünü değiştirin (node tools/surum.js X.Y.Z), main'e gönderin, `git tag vX.Y.Z && git push --tags`.
+# Yayın: package.json sürümünü değiştirin (node tools/surum.js X.Y.Z) ve main'e gönderin — yeni sürüm kendiliğinden yayınlanır.
+# (Etiket `git tag vX.Y.Z && git push --tags` da çalışır.)
 # Ya da Actions → release → "Run workflow" (main): etiket v<package.json sürümü> release ile birlikte oluşturulur.
 # Ortak iş akışı son 5 sürümün her biri için yama üretir, CI içinde doğrular, tam dosyanın %70'inden büyük yamayı atar ve latest.json yazar.
 name: release
 on:
   push:
     tags: ['v*']
-    branches: ['ortak-cekirdek-*']   # entegrasyon dalları: yalnız test + derleme (release yok)
+    branches: ['main', 'ortak-cekirdek-*']   # main: package.json sürümü değişince yayın; entegrasyon dalları: yalnız test + derleme
+    paths-ignore: ['**.md']
   workflow_dispatch:
 
 permissions:
@@ -64,7 +66,8 @@ jobs:
 
   release:
     needs: [test, build]
-    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    # main'e gönderimde de yayınlar: aynı sürüm zaten yayınlıysa ortak iş akışı atlar (on_existing: skip)
+    if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
     permissions:
       contents: write
     uses: departures-mil/ortak-cekirdek/.github/workflows/reusable-release.yml@main

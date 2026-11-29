@@ -13,6 +13,7 @@ function rapor() {
   const r = M.yeniRapor({}, { no: '2026-001', tarih: '2026-11-29' });
   r.ucak = 'Deneme Hava Aracı';
   r.moduller.degisen.satir = [{ ad: 'Pervane', pn: 'PRP-1045', sn: '', adet: '2', not: 'Yeni' }];
+  r.moduller.seri.satir = [{ ad: '', no: 'SHN1045' }];
   r.moduller.karar.isaretli = true;
   return r;
 }
@@ -21,7 +22,7 @@ async function xml(buf, f) { const z = await JSZip.loadAsync(buf); const x = z.f
 test('DOCX: başlık, tablo ve işaretli karar belgede', async () => {
   const buf = await B.docxUret(M.belgeModeli(rapor(), {}, 'tr'), {});
   const x = await xml(buf);
-  ['Atölye Çıkış Denetim Raporu', 'Deneme Hava Aracı', 'Değiştirilen Parçalar', 'PRP-1045', 'Şirkete gönderilmesine karar verildi', '☑'].forEach((s) => assert.ok(x.includes(s), s));
+  ['Atölye Çıkış Denetim Raporu', 'Deneme Hava Aracı', 'Değiştirilen Parçalar', 'SHN1045', 'Pervane', 'Şirkete gönderilmesine karar verildi', '☑'].forEach((s) => assert.ok(x.includes(s), s));
   assert.ok(!x.includes('<w:bidi/>') && !x.includes('<w:bidiVisual/>'), 'Türkçe belge soldan sağa');
   assert.ok(x.includes('<w:tblHeader/>'), 'tablo başlığı sayfa geçişinde yinelenir');
 });
@@ -55,7 +56,7 @@ test('DOCX: Word şablonu antet — üstbilgi ve kenar boşlukları şablondan k
   const buf = await B.docxUret(M.belgeModeli(rapor(), {}, 'tr'), { sablon });
   const z = await JSZip.loadAsync(buf);
   const x = await z.file('word/document.xml').async('string');
-  assert.ok(x.includes('Deneme Hava Aracı') && x.includes('PRP-1045'));
+  assert.ok(x.includes('Deneme Hava Aracı') && x.includes('SHN1045') && !x.includes('PRP-1045'), 'pasif P/N sütunu Word çıktısında da yok');
   assert.ok(!x.includes('silinecek gövde metni'), 'şablonun boş gövde metni atılır');
   assert.ok(/<w:pgMar[^>]*w:top="2600"/.test(x) && /<w:headerReference/.test(x), 'şablonun bölüm ayarı korunur');
   const h = Object.keys(z.files).find((n) => /^word\/header\d*\.xml$/.test(n));
@@ -64,9 +65,23 @@ test('DOCX: Word şablonu antet — üstbilgi ve kenar boşlukları şablondan k
 });
 
 test('sütun genişlikleri toplamı kullanılabilir genişliğe eşit', () => {
-  const kol = [{ k: 'sira' }, { k: 'ad' }, { k: 'pn' }, { k: 'sn' }, { k: 'adet' }, { k: 'not' }];
+  const kol = [{ k: 'sira', tur: 'sira' }, { k: 'ad', tur: 'metin' }, { k: 'pn', tur: 'kod' }, { k: 'sn', tur: 'kod' }, { k: 'adet', tur: 'sayi' }, { k: 'not', tur: 'metin' }];
   const w = B.genislikler(kol, 9864);
   assert.strictEqual(w.reduce((a, b) => a + b, 0), 9864);
   assert.ok(w[1] > w[0] && w[1] > w[4]);
   assert.strictEqual(B.genislikler([{ k: 'sira' }, { k: 'ad' }], 5000).reduce((a, b) => a + b, 0), 5000);
+  const yalnizKod = B.genislikler([{ k: 'sira', tur: 'sira' }, { k: 'no', tur: 'kod' }], 9000);
+  assert.ok(yalnizKod[1] > 8000, 'yalnız seri numarası sütunu genişliği doldurur');
+});
+
+test('DOCX: ilk sayfaya özel antet — ilk sayfa farklı üstbilgi, sonraki sayfalarda daha yukarıdan başlar', async () => {
+  const Y = M.yerlesim({ mod: 'tam', img: 'x', ust: 80, alt: 20, yan: 18, ilk: true, ilkBas: 40, ilkSon: 74 });
+  const buf = await B.docxUret(M.belgeModeli(rapor(), {}, 'tr'), { yerlesim: Y, img: PNG, imgDiger: PNG });
+  const z = await JSZip.loadAsync(buf);
+  const x = await z.file('word/document.xml').async('string');
+  assert.ok(x.includes('<w:titlePg/>'), 'ilk sayfa farklı');
+  assert.ok(/<w:headerReference w:type="first"/.test(x) && /<w:headerReference w:type="default"/.test(x));
+  assert.ok(new RegExp('<w:pgMar[^>]*w:top="' + Math.round(44 * 56.6929) + '"').test(x), 'üst boşluk sonraki sayfalara göre');
+  assert.ok(x.includes('w:line="' + Math.round(36 * 56.6929) + '" w:lineRule="exact"'), 'ilk sayfada içerik bölümün altından başlar');
+  assert.strictEqual(Object.keys(z.files).filter((n) => /^word\/header\d*\.xml$/.test(n)).length, 2);
 });
