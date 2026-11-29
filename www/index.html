@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="tr" dir="ltr" data-scheme="falcon">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>Atölye Çıkış Raporu</title>
+<script>/* görünümü ilk boyamadan önce uygula (yanıp sönmesin) */try{var g=function(k){try{return JSON.parse(localStorage.getItem('fc.'+k))}catch(e){return null}},d=document.documentElement,th=g('theme'),sc=g('scheme'),l=g('lang');if(sc)d.setAttribute('data-scheme',sc);if(th==='light'||(th==='auto'&&matchMedia('(prefers-color-scheme: light)').matches))d.classList.add('theme-light');if(l){d.lang=l;d.dir=l==='ar'?'rtl':'ltr'}}catch(e){}</script>
+<link rel="stylesheet" href="cekirdek/css/tokens.css">
+<link rel="stylesheet" href="cekirdek/css/core.css">
+<link rel="stylesheet" href="style.css">
+<script src="cekirdek/fc-core.js"></script>
+<script src="surum.js"></script>
+</head>
+<body>
+<div id="splash" class="ac-splash"><div class="ac-splash-box"><img src="assets/icon.png" alt=""><b>Atölye Çıkış Raporu</b><span class="ac-spin"></span></div></div>
+
+<div class="shell" id="shell">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-logo"><img src="assets/icon.png" alt="" width="38" height="38"></div>
+      <div class="ac-brand-text"><div class="brand-name" id="brandName">Atölye Çıkış Raporu</div><div class="brand-tag" id="brandTag"></div></div>
+    </div>
+    <nav class="nav" id="nav"></nav>
+    <div class="ac-side-foot"><span class="version-badge" id="verBadge"></span></div>
+  </aside>
+  <div class="main">
+    <header class="topbar" id="topbar">
+      <div class="topbar-title"><h1 class="page-title" id="pageTitle"></h1><p class="page-sub" id="pageSub"></p></div>
+    </header>
+    <main class="content" id="content"></main>
+  </div>
+</div>
+
+<script src="metin.js"></script>
+<script src="model.js"></script>
+<script src="app.js"></script>
+<script src="antet.js"></script>
+<script src="zeka.js"></script>
+<script src="onizle.js"></script>
+<script src="esitle.js"></script>
+<script src="wifi.js"></script>
+<script src="cekirdek/fc-yerel-zeka-ui.js"></script>
+<script src="kabuk.js"></script>
+</body>
+</html>

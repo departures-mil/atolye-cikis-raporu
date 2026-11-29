@@ -1,0 +1,75 @@
+{
+  "name": "atolye-cikis-raporu",
+  "productName": "Atölye Çıkış Raporu",
+  "version": "1.0.0",
+  "description": "Atölye Çıkış Raporu — bakım atölyesinden çıkan hava aracının durum raporu (TR/EN/AR). Windows masaüstü (kurulumlu).",
+  "main": "main.js",
+  "author": "departures-mil",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "surum": "node tools/surum.js",
+    "test": "node --test test/model.test.js test/belge.test.js test/app.test.js test/electron-smoke.test.js",
+    "test:electron": "node --test test/electron-smoke.test.js",
+    "dist": "electron-builder --win nsis --x64 --publish never"
+  },
+  "build": {
+    "appId": "com.departuresmil.atolyecikisraporu",
+    "productName": "Atölye Çıkış Raporu",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "lan.js",
+      "belge.js",
+      "package.json",
+      "cekirdek/**/*",
+      "www/**/*"
+    ],
+    "asar": true,
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "executableName": "AtolyeCikisRaporu",
+      "signAndEditExecutable": true
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "allowElevation": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Atölye Çıkış Raporu",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "multiLanguageInstaller": true,
+      "installerLanguages": [
+        "tr_TR",
+        "en_US",
+        "ar_SA"
+      ],
+      "language": "1055",
+      "artifactName": "AtolyeCikisRaporu-Setup-${version}.${ext}"
+    }
+  },
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8"
+  },
+  "dependencies": {
+    "docx": "^9.16.2",
+    "jszip": "^3.10.2"
+  }
+}

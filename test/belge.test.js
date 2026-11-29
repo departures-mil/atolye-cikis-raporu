@@ -1,0 +1,72 @@
+// Atölye Çıkış Raporu — Word (DOCX) üretimi testleri (belge.js): içerik, sağdan sola, antet görseli, Word şablonu.
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const JSZip = require('jszip');
+const d = require('docx');
+const M = require('../www/model.js');
+const B = require('../belge.js');
+
+// 2×3 piksellik PNG (antet yerine)
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAADCAIAAAA2iEnWAAAAFElEQVR4nGP8z8DAwMDAxMDAwMAAAA0GAQIStxqRAAAAAElFTkSuQmCC', 'base64');
+function rapor() {
+  const r = M.yeniRapor({}, { no: '2026-001', tarih: '2026-11-29' });
+  r.ucak = 'Deneme Hava Aracı';
+  r.moduller.degisen.satir = [{ ad: 'Pervane', pn: 'PRP-1045', sn: '', adet: '2', not: 'Yeni' }];
+  r.moduller.karar.isaretli = true;
+  return r;
+}
+async function xml(buf, f) { const z = await JSZip.loadAsync(buf); const x = z.file(f || 'word/document.xml'); return x ? x.async('string') : null; }
+
+test('DOCX: başlık, tablo ve işaretli karar belgede', async () => {
+  const buf = await B.docxUret(M.belgeModeli(rapor(), {}, 'tr'), {});
+  const x = await xml(buf);
+  ['Atölye Çıkış Denetim Raporu', 'Deneme Hava Aracı', 'Değiştirilen Parçalar', 'PRP-1045', 'Şirkete gönderilmesine karar verildi', '☑'].forEach((s) => assert.ok(x.includes(s), s));
+  assert.ok(!x.includes('<w:bidi/>') && !x.includes('<w:bidiVisual/>'), 'Türkçe belge soldan sağa');
+  assert.ok(x.includes('<w:tblHeader/>'), 'tablo başlığı sayfa geçişinde yinelenir');
+});
+
+test('DOCX: Arapça sağdan sola; işaretsiz karar boş kutu', async () => {
+  const r = rapor(); r.moduller.karar.isaretli = false;
+  const x = await xml(await B.docxUret(M.belgeModeli(r, {}, 'ar'), {}));
+  assert.ok(x.includes('<w:bidi/>') && x.includes('<w:bidiVisual/>') && x.includes('<w:rtl/>'));
+  assert.ok(x.includes(M.BASLIK.karar.ar) && x.includes('☐') && !x.includes('☑'));
+});
+
+test('DOCX: tam sayfa antet üstbilgide, metnin arkasında; kenar boşlukları yerleşimden', async () => {
+  const Y = M.yerlesim({ mod: 'tam', img: 'x', ust: 50, alt: 30, yan: 20 });
+  const buf = await B.docxUret(M.belgeModeli(rapor(), {}, 'tr'), { yerlesim: Y, img: PNG, imgMime: 'image/png' });
+  const z = await JSZip.loadAsync(buf);
+  const h = Object.keys(z.files).find((n) => /^word\/header\d*\.xml$/.test(n));
+  const hx = await z.file(h).async('string');
+  assert.ok(hx.includes('behindDoc="1"') && hx.includes('<wp:anchor'), 'antet metnin arkasında sabit');
+  assert.ok(Object.keys(z.files).some((n) => /^word\/media\/.+\.png$/.test(n)));
+  const x = await z.file('word/document.xml').async('string');
+  const mar = /<w:pgMar[^>]*>/.exec(x)[0];
+  assert.ok(mar.includes('w:top="' + Math.round(50 * 56.6929) + '"') && mar.includes('w:bottom="' + Math.round(30 * 56.6929) + '"') && mar.includes('w:left="' + Math.round(20 * 56.6929) + '"'), mar);
+});
+
+test('DOCX: Word şablonu antet — üstbilgi ve kenar boşlukları şablondan kalır, içerik gövdeye yazılır', async () => {
+  const sablon = await d.Packer.toBuffer(new d.Document({ sections: [{
+    properties: { page: { margin: { top: 2600, bottom: 1800, left: 1200, right: 1200 } } },
+    headers: { default: new d.Header({ children: [new d.Paragraph({ children: [new d.TextRun('SABLON ANTET')] })] }) },
+    children: [new d.Paragraph({ children: [new d.TextRun('silinecek gövde metni')] })]
+  }] }));
+  const buf = await B.docxUret(M.belgeModeli(rapor(), {}, 'tr'), { sablon });
+  const z = await JSZip.loadAsync(buf);
+  const x = await z.file('word/document.xml').async('string');
+  assert.ok(x.includes('Deneme Hava Aracı') && x.includes('PRP-1045'));
+  assert.ok(!x.includes('silinecek gövde metni'), 'şablonun boş gövde metni atılır');
+  assert.ok(/<w:pgMar[^>]*w:top="2600"/.test(x) && /<w:headerReference/.test(x), 'şablonun bölüm ayarı korunur');
+  const h = Object.keys(z.files).find((n) => /^word\/header\d*\.xml$/.test(n));
+  assert.ok((await z.file(h).async('string')).includes('SABLON ANTET'));
+  assert.strictEqual((x.match(/<w:sectPr/g) || []).length, 1, 'tek bölüm ayarı');
+});
+
+test('sütun genişlikleri toplamı kullanılabilir genişliğe eşit', () => {
+  const kol = [{ k: 'sira' }, { k: 'ad' }, { k: 'pn' }, { k: 'sn' }, { k: 'adet' }, { k: 'not' }];
+  const w = B.genislikler(kol, 9864);
+  assert.strictEqual(w.reduce((a, b) => a + b, 0), 9864);
+  assert.ok(w[1] > w[0] && w[1] > w[4]);
+  assert.strictEqual(B.genislikler([{ k: 'sira' }, { k: 'ad' }], 5000).reduce((a, b) => a + b, 0), 5000);
+});
