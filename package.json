@@ -1,7 +1,7 @@
 {
   "name": "atolye-cikis-raporu",
   "productName": "Atölye Çıkış Raporu",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Atölye Çıkış Raporu — bakım atölyesinden çıkan hava aracının durum raporu (TR/EN/AR). Windows masaüstü (kurulumlu).",
   "main": "main.js",
   "author": "departures-mil",

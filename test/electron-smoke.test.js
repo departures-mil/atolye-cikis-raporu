@@ -122,9 +122,9 @@ test('Electron: üç dil, modüler rapor, başlık adı, antet, PDF / Word, öni
       FC.i18n.set('ar'); AC.go('duzenle', { id: rc.id });
       for (let i = 0; i < 40 && !document.querySelector('.ac-m-degisen input.ac-cevrili'); i++) await bekle(100);
       o.cevEkran = { ucak: document.getElementById('acUcak').value, satir: Array.from(document.querySelectorAll('.ac-m-degisen tbody tr')).map((tr) => tr.querySelector('input').value),
-        sorumlu: document.querySelector('input[data-bilgi="sorumlu"]').value, istek: istekler.slice().sort().join(',') };
+        istek: istekler.slice().sort().join(',') };
       const h3 = await AC.onizle.hazirla(rc, { dil: 'ar', cevir: true });
-      o.cevBelge = ['طائرة تجريبية', 'تلف OSD', 'المروحة', 'كرك أورنك'].every((x) => h3.html.includes(x));
+      o.cevBelge = ['تلف OSD', 'المروحة', 'Deneme Hava Aracı'].every((x) => h3.html.includes(x)) && !h3.html.includes('طائرة تجريبية');
       const h4 = await AC.onizle.hazirla(rc, { dil: 'tr', cevir: true });
       o.cevTr = h4.html.includes('OSD TELEF OLMUS') && h4.html.includes('Deneme Hava Aracı');
       window.fetch = asil; FC.storage.remove('ai'); FC.i18n.set('tr'); AC.go('raporlar');
@@ -178,8 +178,8 @@ test('Electron: üç dil, modüler rapor, başlık adı, antet, PDF / Word, öni
   assert.strictEqual(t.birlesim.added, 1, 'uzaktaki yeni rapor eklenir');
   assert.strictEqual(t.birlesim.conflicts, 1, 'farklı düzenlenen rapor çakışma yedeğine düşer');
   assert.strictEqual(t.sonra.n, 2); assert.strictEqual(t.sonra.ucak, 'Deneme Hava Aracı', 'yeni olan kalır, üstüne yazılmaz');
-  assert.deepStrictEqual(t.cevEkran, { ucak: 'طائرة تجريبية', satir: ['المروحة', 'تلف OSD'], sorumlu: 'كرك أورنك', istek: 'ad,metin' }, 'arayüz Arapça: girdiler Arapça; adlar harf çevirisiyle');
-  assert.strictEqual(t.cevBelge, true, 'Arapça önizlemede bütün girdiler Arapça');
+  assert.deepStrictEqual(t.cevEkran, { ucak: 'Deneme Hava Aracı', satir: ['المروحة', 'تلف OSD'], istek: 'metin' }, 'arayüz Arapça: girdiler Arapça; uçak adı yazıldığı gibi');
+  assert.strictEqual(t.cevBelge, true, 'Arapça önizlemede girdiler Arapça, uçak adı yazıldığı gibi');
   assert.strictEqual(t.cevTr, true, 'Türkçe raporda Türkçe girdiler aynen kalır');
   assert.deepStrictEqual(t.ayiklama, { ad: 'Batarya', pn: 'LB-6S', sn: 'B-5521', adet: '1', not: 'şişmiş' });
   assert.strictEqual(t.eksikCeviri, 1, 'hedef dildeki metin yeniden çevrilmez');

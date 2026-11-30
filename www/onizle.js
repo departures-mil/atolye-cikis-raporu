@@ -21,14 +21,26 @@
     var model = M.belgeModeli(r, K.ayarB(), dil, cev);
     return { model: model, dil: dil, antet: a, antetVeri: ad, yerlesim: M.yerlesim(ad), html: M.belgeHtml(model, { antet: ad, fontBase: fontBase() }) };
   }
-  async function pdf(r, o) { var h = await hazirla(r, o); return host.pdf(h.html); }
-  async function docx(r, o) {
+  /* Word anteti (şablon): rapor şablonun içine yazılır; PDF ve önizleme de bu Word belgesinden üretilir (LibreOffice ya da Microsoft Word ile),
+     böylece şablonun gövdesi (besmele ve altı) yalnız 1. sayfada, üstbilgi ve sayfa numaraları her sayfada doğru çıkar.
+     Bilgisayarda çevirici yoksa PDF, antetin görseliyle (ilk sayfaya özel bölüm ayarıyla) üretilir. */
+  var ceviriciYok = false;
+  function sablonMu(a) { return !!(a && a.docx && !a.wordGorsel); }
+  async function pdf(r, o) {
     var h = await hazirla(r, o);
-    var a = h.antet, ad = h.antetVeri || {};
-    /* Word anteti: çıktı şablonun üzerine yazılır — ilk sayfaya özel bölüm açıksa ya da "antet görseli" seçildiyse görsel kullanılır */
-    var sablon = !!(a && a.docx && !a.wordGorsel && !h.yerlesim.ilk);
-    return host.docx({ model: h.model, antetId: a ? a.id : null, yerlesim: h.yerlesim, sablon: sablon, gorsel: h.yerlesim.ilk ? { img: ad.img, imgDiger: ad.imgDiger } : null });
+    if (sablonMu(h.antet) && !ceviriciYok && host.docxPdf) {
+      var d = await docxH(h);
+      var p = await host.docxPdf(d);
+      if (p && p.length) return p;
+      ceviriciYok = true;
+    }
+    return host.pdf(h.html);
   }
+  function docxH(h) {
+    var a = h.antet, ad = h.antetVeri || {}, sablon = sablonMu(a);
+    return host.docx({ model: h.model, antetId: a ? a.id : null, yerlesim: h.yerlesim, sablon: sablon, gorsel: !sablon && h.yerlesim.ilk ? { img: ad.img, imgDiger: ad.imgDiger } : null });
+  }
+  async function docx(r, o) { return docxH(await hazirla(r, o)); }
 
   function ac(r) {
     if (!host) { ui.toast(t('ac.o.yalnizMasaustu'), 'info'); return null; }

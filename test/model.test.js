@@ -68,7 +68,9 @@ test('belge modeli: kapalı modül ve boş sütun belgeye girmez, boş satır at
   assert.deepStrictEqual(kir.kolon.map((c) => c.k), ['sira', 'ad', 'not']);
   assert.deepStrictEqual(deg.satir[0], ['1', 'Pervane', '2']);
   assert.strictEqual(yan.satir.length, 0); assert.strictEqual(yan.bos, 'Kayıt yok');
-  assert.deepStrictEqual(m.ust.map((u) => u[1]), ['2026-001', '29.11.2026', 'Deneme Hava Aracı', 'Deneme Sorumlu']);
+  assert.deepStrictEqual(m.ust.map((u) => u[1]), ['2026-001', '29.11.2026', 'Deneme Hava Aracı'], 'sorumlu satırı varsayılan kapalı');
+  assert.strictEqual(m.baslik, '', 'belge başlığı varsayılan olarak çıktıda yok');
+  assert.deepStrictEqual(m.alan, { tarih: '29/11/2026', sorumlu: null });
   const k = m.bolum[4];
   assert.strictEqual(k.tur, 'karar'); assert.strictEqual(k.isaretli, false); assert.strictEqual(k.metin, 'Şirkete gönderilmesine karar verildi');
 });
@@ -78,12 +80,14 @@ test('belge modeli: Arapça sağdan sola; çeviri yalnız serbest metne uygulan�
   const cev = (x) => ({ 'Pervane': 'المروحة', 'PRP-1045': 'YANLIS', 'Gövde': 'الهيكل' }[x] || x);
   const m = M.belgeModeli(r, {}, 'ar', cev);
   assert.strictEqual(m.rtl, true);
-  assert.strictEqual(m.baslik, M.BASLIK.belge.ar);
+  assert.strictEqual(m.belgeAdi, M.BASLIK.belge.ar);
+  assert.strictEqual(M.belgeModeli(r, { duzen: { surum: 3, belgeGoster: true } }, 'ar').baslik, M.BASLIK.belge.ar, 'Ayarlar\'dan açılınca başlık çıktıda');
   const deg = m.bolum.find((b) => b.id === 'degisen');
   assert.deepStrictEqual(deg.satir[0], ['1', 'المروحة', '2']);
   assert.strictEqual(m.bolum.find((b) => b.id === 'karar').isaretli, true);
   assert.deepStrictEqual(M.cevrilecekler(r, {}), ['Pervane', 'İniş takımı', 'Sert iniş'], 'pasif sütundaki metin çevrilmez; adlar ayrı');
-  assert.deepStrictEqual(M.cevrilecekAdlar(r, {}), ['Deneme Hava Aracı', 'Deneme Sorumlu'], 'uçak ve sorumlu adı harf çevirisine');
+  assert.deepStrictEqual(M.cevrilecekAdlar(r, {}), [], 'uçak ve kişi adları çevrilmez');
+  assert.strictEqual(M.belgeModeli(r, {}, 'ar', () => 'YANLIS').ust.find((u) => u[2] === 'ucak')[1], 'Deneme Hava Aracı', 'uçak adı yazıldığı gibi');
   const pn = { duzen: { bolum: [{ id: 'degisen', kolon: [{ id: 'pn', aktif: true }] }] } };
   assert.deepStrictEqual(M.belgeModeli(r, pn, 'ar', cev).bolum.find((b) => b.id === 'degisen').satir[0], ['1', 'PRP-1045', 'المروحة', '2'], 'açılan kod sütunu çevrilmez; kayıtlı sütun sırası önce');
 });
@@ -153,7 +157,7 @@ test('rapor düzeni: sıra, aktif/pasif, yeni madde, eski ayarların taşınmas�
   r.moduller.oz1.isaretli = true; r.moduller.karar.isaretli = true;
   r.moduller.kirik = { acik: true, satir: [{ ad: 'X' }] };
   const m = M.belgeModeli(r, { duzen }, 'tr');
-  assert.deepStrictEqual(m.ust, [['Uçak Adı', 'A'], ['Kuyruk No', 'TC-14'], ['Tarih', '29.11.2026']], 'pasif Rapor No belgede yok, yeni alan yerinde');
+  assert.deepStrictEqual(m.ust.map((u) => u.slice(0, 2)), [['Uçak Adı', 'A'], ['Kuyruk No', 'TC-14'], ['Tarih', '29.11.2026']], 'pasif Rapor No belgede yok, yeni alan yerinde');
   assert.deepStrictEqual(m.bolum.map((b) => b.id), ['eksik', 'oz1', 'karar', 'seri', 'degisen', 'yanik', 'not'].filter((id) => r.moduller[id] && r.moduller[id].acik));
   const ek = m.bolum[0];
   assert.deepStrictEqual(ek.kolon.map((c) => c.ad), ['Sıra', 'Açıklama', 'Parça Adı', 'Kutu No'], 'sütun sırası ve adları düzenden; pasif adet yok');

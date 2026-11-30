@@ -184,7 +184,7 @@
     var c = $('content'); if (!c) return;
     var canliR = canli().filter(function (r) { return !r.archived; });
     var kararli = canliR.filter(function (r) { var k = r.moduller.karar; return k && k.acik && k.isaretli; }).length;
-    var baslikM = page === 'duzenle' ? (acik && (goster(acik, M.kirp(acik.ucak)) || M.kirp(acik.no)) || t('ac.nav.yeni')) : t('ac.nav.' + page);
+    var baslikM = page === 'duzenle' ? (acik && (M.kirp(acik.ucak) || M.kirp(acik.no)) || t('ac.nav.yeni')) : t('ac.nav.' + page);
     $('pageTitle').textContent = baslikM;
     $('pageSub').textContent = page === 'raporlar' ? t('ac.sub.raporlar', { n: canliR.length, k: kararli }) : page === 'duzenle' ? t('ac.sub.duzenle') : '';
     c.innerHTML = ''; c.className = 'content ac-p-' + page; c.scrollTop = 0;
@@ -242,13 +242,14 @@
         tb.appendChild(el('tr' + (kararVar ? '.ac-karar' : ''), { tabindex: '0', 'data-id': r.id, onclick: ac, onkeydown: function (e) { if (e.key === 'Enter' && e.target === e.currentTarget) ac(); } }, [
           el('td.ac-no', { text: M.kirp(r.no) || '—' }),
           el('td', { text: M.tarihYaz(r.tarih) }),
-          el('td', null, [el('b', { text: goster(r, M.kirp(r.ucak)) || t('ac.l.adsiz') }), kararVar ? el('span.badge.ac-kararR', { html: icon('uyari') + esc(t('ac.l.kararVar')) }) : null]),
+          el('td', null, [el('b', { text: M.kirp(r.ucak) || t('ac.l.adsiz') }), kararVar ? el('span.badge.ac-kararR', { html: icon('uyari') + esc(t('ac.l.kararVar')) }) : null]),
           el('td.ac-kod', { text: seriOzet(r) || '—' }),
           el('td', null, [el('div.ac-rozet', null, rozet.length ? rozet : [el('span.muted', { text: '—' })])]),
           el('td.ac-islem', { onclick: function (e) { e.stopPropagation(); } }, r.archived ? [
-            el('button.icon-btn', { type: 'button', title: t('ac.l.geriAl'), 'aria-label': t('ac.l.geriAl'), html: icon('upload'), onclick: function () { arsivle(r, false); } }),
-            el('button.icon-btn', { type: 'button', title: t('ac.l.kaliciSil'), 'aria-label': t('ac.l.kaliciSil'), html: icon('trash'), onclick: function () { kaliciSil(r); } })
+            el('button.icon-btn.ac-sil-btn', { type: 'button', title: t('ac.l.kaliciSil'), 'aria-label': t('ac.l.kaliciSil'), html: icon('trash'), onclick: function () { kaliciSil(r); } }),
+            el('button.icon-btn', { type: 'button', title: t('ac.l.geriAl'), 'aria-label': t('ac.l.geriAl'), html: icon('upload'), onclick: function () { arsivle(r, false); } })
           ] : [
+            el('button.icon-btn.ac-sil-btn', { type: 'button', title: t('ac.l.sil'), 'aria-label': t('ac.l.sil'), 'data-fc-track': 'ac.l.sil', html: icon('trash'), onclick: function () { kaliciSil(r); } }),
             el('button.icon-btn', { type: 'button', title: t('ac.e.onizle'), 'aria-label': t('ac.e.onizle'), 'data-fc-track': 'ac.l.onizle', html: icon('goz'), onclick: function () { if (AC.onizle) AC.onizle.ac(r); } }),
             el('button.icon-btn', { type: 'button', title: t('ac.l.cogalt'), 'aria-label': t('ac.l.cogalt'), html: icon('kopya'), onclick: function () { cogalt(r); } }),
             el('button.icon-btn', { type: 'button', title: t('ac.l.arsivle'), 'aria-label': t('ac.l.arsivle'), html: icon('arsiv'), onclick: function () { arsivle(r, true); } })
@@ -301,7 +302,7 @@
     /* raporun başındaki bilgi alanları (düzendeki sırayla, yalnız aktif olanlar) */
     var ALAN = { ucak: 'ucak', raporNo: 'no', tarih: 'tarih', sorumlu: 'sorumlu' };
     var alanlar = D.bilgi.filter(function (b) { return b.aktif; }).map(function (b) {
-      var deger = M.bilgiDeger(r, b.id), gor = b.tur === 'metin' && b.id !== 'raporNo' ? goster(r, deger) : deger;
+      var deger = M.bilgiDeger(r, b.id), gor = b.tur === 'metin' && b.id !== 'raporNo' && M.ADLAR.indexOf(b.id) < 0 ? goster(r, deger) : deger;   // adlar yazıldığı gibi
       var inp = girdi(gor, '', { type: b.tur === 'tarih' ? 'date' : 'text', dir: b.tur === 'metin' && b.id !== 'raporNo' ? 'auto' : 'ltr', id: b.id === 'ucak' ? 'acUcak' : null, inputmode: b.tur === 'sayi' ? 'decimal' : null });
       inp.setAttribute('data-bilgi', b.id); cevriliIsaretle(inp, deger, gor);
       inp.addEventListener(b.tur === 'tarih' ? 'change' : 'input', function () {
@@ -469,6 +470,9 @@
       body.innerHTML = '';
       /* belge başlığı */
       body.appendChild(el('h4.ac-d-grup', { text: t('ac.d.belge') }));
+      var cbB = el('input', { type: 'checkbox', id: 'acBelgeGoster', 'aria-label': t('ac.d.belgeGoster') }); cbB.checked = !!D.belgeGoster;
+      cbB.addEventListener('change', function () { D.belgeGoster = cbB.checked; kaydet(false); ui.toast(t('ac.kaydedildi')); });
+      body.appendChild(el('label.check.ac-d-belgeAc', null, [el('span.ac-d-anahtar', null, [cbB, el('span')]), el('span', { text: t('ac.d.belgeGoster') })]));
       body.appendChild(el('div.ac-d-belge', null, M.DILLER.map(function (dil) {
         var inp = girdi(D.belge[dil] || '', M.BASLIK.belge[dil], { dir: dil === 'ar' ? 'rtl' : 'ltr', aria: t('ac.d.belge') + ' — ' + dil });
         inp.addEventListener('change', function () { var v = M.kirp(inp.value); if (v) D.belge[dil] = v; else delete D.belge[dil]; kaydet(false); ui.toast(t('ac.kaydedildi')); });

@@ -66,9 +66,9 @@ function genislikler(kolon, toplam) {
 function govde(model, genislik) {
   const d = D(), rtl = !!model.rtl, out = [];
   if (model.kurum) out.push(para(model.kurum, { rtl, align: d.AlignmentType.CENTER, size: 20, color: '333333', after: 40 }));
-  out.push(para(model.baslik, { rtl, align: d.AlignmentType.CENTER, bold: true, size: 30, after: 200 }));
+  if (model.baslik) out.push(para(model.baslik, { rtl, align: d.AlignmentType.CENTER, bold: true, size: 30, after: 200 }));
   const wk = Math.floor(genislik * 0.32), wv = genislik - wk;
-  out.push(tablo(model.ust.map((u) => new d.TableRow({ cantSplit: true, children: [hucre(u[0], { w: wk, rtl, bold: true, fill: 'EEF1F5' }), hucre(u[1], { w: wv, rtl })] })), [wk, wv], rtl));
+  if (model.ust.length) out.push(tablo(model.ust.map((u) => new d.TableRow({ cantSplit: true, children: [hucre(u[0], { w: wk, rtl, bold: true, fill: 'EEF1F5' }), hucre(u[1], { w: wv, rtl })] })), [wk, wv], rtl));
   model.bolum.forEach((b, bi) => {
     const ardKarar = b.tur === 'karar' && bi > 0 && model.bolum[bi - 1].tur === 'karar';   // art arda işaret kutuları tek "Karar" başlığı altında
     if (ardKarar) out.push(para('', { rtl, size: 8 }));
@@ -119,7 +119,7 @@ async function docxUret(model, opt) {
   const bos = () => new d.Footer({ children: [new d.Paragraph({ children: [] })] });
   const ara = ilk && Y.ust - ust2 > 0.5 ? [new d.Paragraph({ children: [], spacing: { before: 0, after: 0, line: MM(Y.ust - ust2), lineRule: 'exact' } })] : [];
   const doc = new d.Document({
-    creator: 'Atölye Çıkış Raporu', title: model.baslik,
+    creator: 'Atölye Çıkış Raporu', title: model.belgeAdi || model.baslik || 'Rapor',
     styles: { default: { document: { run: { font: FONT, size: 21 } } } },
     sections: [{
       properties: { titlePage: ilk, page: { size: { width: 11906, height: 16838 }, margin: { top: MM(ust2), bottom: MM(Y.alt), left: MM(Y.yan), right: MM(Y.yan), header: 0, footer: 0 } } },
@@ -136,8 +136,52 @@ function kutuyaSigdir(buf, kutuW, kutuH, y0) {
   const k = Math.min(kutuW / b.w, kutuH / b.h), w = b.w * k, h = b.h * k;
   return { x: (kutuW - w) / 2, y: y0 + (kutuH - h) / 2, w, h };
 }
-/* Word şablonu antet: içerik şablonun gövdesine yazılır; şablonun son bölüm ayarı (üstbilgi/altbilgi, kenar boşlukları) korunur.
-   Şablon gövdesindeki çizimli paragraflar (gövdeye sabitlenmiş logo vb.) kalır, boş paragraflar atılır. */
+/* Word şablonu antet: rapor şablonun İÇİNE yazılır.
+   - Üstbilgi / altbilgi (kurum başlığı, logo, sayfa numarası alanları) ve sayfa ayarı şablondan aynen kalır → her sayfada.
+   - Şablonun gövdesi (besmele, tarih, "raporu hazırlayan", "التقرير" gibi satırlar) raporun başına konur → Word'ün doğası gereği yalnız 1. sayfada.
+   - Gövdedeki içerik denetimleri (content control) rapordan doldurulur: tarih (etiket ReportDate ya da adı tarih / date / التاريخ) ve
+     raporu hazırlayan (ReportAuthor ya da adı hazırlayan / author / معد). Rapor düzeninde o alan kapalıysa denetimin bulunduğu satır kaldırılır.
+     Doldurulan alan, raporun bilgi tablosunda ikinci kez yazılmaz.
+   - Gövdenin sonundaki boş paragraflar atılır. */
+function xmlEsc(x) { return String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function sdtTur(sdt) {
+  const pr = (/<w:sdtPr>([\s\S]*?)<\/w:sdtPr>/.exec(sdt) || [])[1] || '';
+  const ad = ((/<w:tag w:val="([^"]*)"/.exec(pr) || [])[1] || '') + ' ' + ((/<w:alias w:val="([^"]*)"/.exec(pr) || [])[1] || '');
+  if (/<w:date[\s>/]/.test(pr) || /reportdate|\bdate\b|tarih|تاريخ/i.test(ad)) return 'tarih';
+  if (/reportauthor|author|prepared|hazırlayan|hazirlayan|معد|معدّ/i.test(ad)) return 'sorumlu';
+  return null;
+}
+function sdtDoldur(sdt, deger) {
+  const ilkRun = /<w:r[ >][\s\S]*?<\/w:r>/.exec((/<w:sdtContent>([\s\S]*?)<\/w:sdtContent>/.exec(sdt) || [])[1] || '');
+  let rpr = ilkRun ? ((/<w:rPr>[\s\S]*?<\/w:rPr>/.exec(ilkRun[0]) || [])[0] || '') : '';
+  rpr = rpr.replace(/<w:rStyle w:val="[^"]*"\/>/g, '').replace(/<w:color [^>]*\/>/g, '');   // yer tutucu biçimi (gri) kalkar
+  const run = '<w:r>' + rpr + '<w:t xml:space="preserve">' + xmlEsc(deger) + '</w:t></w:r>';
+  return sdt.replace(/<w:showingPlcHdr\/>/g, '').replace(/<w:sdtContent>[\s\S]*?<\/w:sdtContent>/, '<w:sdtContent>' + run + '</w:sdtContent>');
+}
+function sablonGovdesi(eski, alan) {
+  const dolan = {};
+  // içerik denetimlerini doldur ya da kaldır (paragraf düzeyinde)
+  eski = eski.replace(/<w:p[ >](?:(?!<w:p[ >])[\s\S])*?<\/w:p>/g, (p) => {
+    if (!/<w:sdt>/.test(p)) return p;
+    let kaldir = false;
+    p = p.replace(/<w:sdt>[\s\S]*?<\/w:sdt>/g, (sdt) => {
+      const tur = sdtTur(sdt);
+      if (!tur) return sdt;
+      if (alan && alan[tur]) { dolan[tur] = true; return sdtDoldur(sdt, alan[tur]); }
+      kaldir = true; return sdt;
+    });
+    if (kaldir) { const ppr = (/<w:pPr>[\s\S]*?<\/w:pPr>/.exec(p) || [''])[0]; return '<w:p>' + ppr + '</w:p>'; }
+    return p;
+  });
+  // sondaki boş paragraflar
+  let degisti = true;
+  while (degisti) {
+    degisti = false;
+    const m = /<w:p(?: [^>]*)?>(?:(?!<w:p[ >])[\s\S])*?<\/w:p>\s*$|<w:p(?: [^>]*)?\/>\s*$/.exec(eski);
+    if (m && !/<w:t[ >]|<w:drawing|<w:pict|<w:sdt>/.test(m[0])) { eski = eski.slice(0, m.index); degisti = true; }
+  }
+  return { xml: eski, dolan };
+}
 async function sablonaYaz(model, sablonBuf) {
   const d = D(), zip = await Z().loadAsync(sablonBuf);
   const f = zip.file('word/document.xml'); if (!f) throw new Error('SABLON');
@@ -145,18 +189,19 @@ async function sablonaYaz(model, sablonBuf) {
   const mb = /<w:body>([\s\S]*)<\/w:body>/.exec(xml); if (!mb) throw new Error('SABLON');
   const ic = mb[1], si = ic.lastIndexOf('<w:sectPr');
   const sect = si >= 0 ? ic.slice(si) : '';
+  const g = sablonGovdesi(si >= 0 ? ic.slice(0, si) : ic, model.alan);
+  /* şablonda doldurulan alanlar bilgi tablosunda yinelenmez */
+  const m2 = Object.assign({}, model, { ust: model.ust.filter((u) => !(u[2] && g.dolan[u[2]])) });
   /* kullanılabilir genişlik: şablonun sayfa ve kenar boşluklarından */
   const pgW = +((/<w:pgSz[^>]*w:w="(\d+)"/.exec(sect) || [])[1] || 11906);
   const ml = +((/<w:pgMar[^>]*w:left="(\d+)"/.exec(sect) || [])[1] || 1021), mr = +((/<w:pgMar[^>]*w:right="(\d+)"/.exec(sect) || [])[1] || 1021);
   const genislik = Math.max(4000, pgW - ml - mr);
-  const tmp = new d.Document({ styles: { default: { document: { run: { font: FONT, size: 21 } } } }, sections: [{ children: govde(model, genislik) }] });
+  const tmp = new d.Document({ styles: { default: { document: { run: { font: FONT, size: 21 } } } }, sections: [{ children: govde(m2, genislik) }] });
   const z2 = await Z().loadAsync(await d.Packer.toBuffer(tmp));
   const x2 = await z2.file('word/document.xml').async('string');
   const b2 = /<w:body>([\s\S]*)<\/w:body>/.exec(x2)[1], s2 = b2.lastIndexOf('<w:sectPr');
   const yeni = s2 >= 0 ? b2.slice(0, s2) : b2;
-  const eski = si >= 0 ? ic.slice(0, si) : ic;
-  const cizimli = (eski.match(/<w:p[ >][\s\S]*?<\/w:p>/g) || []).filter((p) => /<w:drawing|<w:pict|<mc:AlternateContent/.test(p) && !/<w:tbl/.test(p)).join('');
-  xml = xml.replace(mb[0], '<w:body>' + cizimli + yeni + sect + '</w:body>');
+  xml = xml.replace(mb[0], () => '<w:body>' + g.xml + yeni + sect + '</w:body>');
   zip.file('word/document.xml', xml);
   return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
 }
@@ -286,6 +331,8 @@ function install(o) {
       altImg: a && a.altImg, altMime: 'image/png', sablon: a && o.sablon ? a.docx : null });
     return new Uint8Array(buf);
   });
+  /* Word belgesini PDF'e çevir (LibreOffice ya da Microsoft Word). Çevirici yoksa null — arayüz kendi PDF yoluna döner. */
+  ipcMain.handle('belge:docxPdf', async (e, veri) => { const pdf = await docxPdf(Buffer.from(veri)); return pdf ? new Uint8Array(pdf) : null; });
   ipcMain.handle('belge:kaydet', async (e, o) => {
     o = o || {};
     const ad = String(o.ad || 'rapor').replace(/[\\/:*?"<>|]+/g, '-');
@@ -297,4 +344,4 @@ function install(o) {
   ipcMain.handle('belge:ac', (e, p) => { if (typeof p === 'string' && fs.existsSync(p)) return shell.openPath(p); return 'YOK'; });
 }
 
-module.exports = { install, docxUret, sablonaYaz, docxGorseller, docxPdf, genislikler, kutuyaSigdir };
+module.exports = { install, docxUret, sablonaYaz, sablonGovdesi, docxGorseller, docxPdf, genislikler, kutuyaSigdir };

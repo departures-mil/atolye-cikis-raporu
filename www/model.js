@@ -48,7 +48,7 @@
   };
   var TUR = { bilgi: ['metin', 'tarih', 'sayi'], bolum: ['liste', 'metin', 'isaret'], kolon: ['metin', 'sayi', 'kod'] };
   function parcaKolon() { return [{ id: 'ad', aktif: true }, { id: 'pn', aktif: false }, { id: 'sn', aktif: false }, { id: 'adet', aktif: true }, { id: 'not', aktif: true }]; }
-  var VARS_BILGI = [{ id: 'raporNo', tur: 'metin', aktif: true }, { id: 'tarih', tur: 'tarih', aktif: true }, { id: 'ucak', tur: 'metin', aktif: true }, { id: 'sorumlu', tur: 'metin', aktif: true }];
+  var VARS_BILGI = [{ id: 'raporNo', tur: 'metin', aktif: true }, { id: 'tarih', tur: 'tarih', aktif: true }, { id: 'ucak', tur: 'metin', aktif: true }, { id: 'sorumlu', tur: 'metin', aktif: false }];
   var VARS_BOLUM = [
     { id: 'seri', tur: 'liste', aktif: true, yeni: true, kolon: [{ id: 'ad', aktif: false }, { id: 'no', aktif: true }] },
     { id: 'degisen', tur: 'liste', aktif: true, yeni: true, kolon: parcaKolon() },
@@ -109,12 +109,15 @@
       var i = bolum.findIndex(function (x) { return x.id === 'not'; });
       bolum.splice(i < 0 ? bolum.length : i, 0, ...oz);
     }
-    return { belge: adObj((d && d.belge) || (ayar.baslik && ayar.baslik.belge)), bilgi: bilgi, bolum: bolum };
+    var belgeGoster = d && typeof d.belgeGoster === 'boolean' ? d.belgeGoster : false;
+    /* v1.0.3 (kullanıcı isteği): belge başlığı ve "Denetleme Sorumlusu" satırı çıktılarda varsayılan olarak yok; eski kayıtlı düzenlere bir kez uygulanır */
+    if (!d || !(d.surum >= 3)) bilgi.forEach(function (b) { if (b.id === 'sorumlu') b.aktif = false; });
+    return { belge: adObj((d && d.belge) || (ayar.baslik && ayar.baslik.belge)), belgeGoster: belgeGoster, bilgi: bilgi, bolum: bolum };
   }
   /* kaydetmek için yalın biçim (yerlesik bayrağı ve boş adlar atılır) */
   function duzenYalin(D) {
     function y(x) { var o = { id: x.id, tur: x.tur, aktif: !!x.aktif }; if (Object.keys(x.ad || {}).length) o.ad = adObj(x.ad); if ('yeni' in x) o.yeni = !!x.yeni; if (x.kolon) o.kolon = x.kolon.map(y); return o; }
-    return { belge: adObj(D.belge), bilgi: D.bilgi.map(y), bolum: D.bolum.map(y) };
+    return { surum: 3, belge: adObj(D.belge), belgeGoster: !!D.belgeGoster, bilgi: D.bilgi.map(y), bolum: D.bolum.map(y) };
   }
   function ilkAd(o) { o = o || {}; return kirp(o.tr) || kirp(o.en) || kirp(o.ar); }
   /* madde adı: kullanıcının yazdığı → varsayılan → başka dildeki ad */
@@ -189,13 +192,16 @@
     dil = DILLER.indexOf(dil) >= 0 ? dil : 'tr';
     cev = cev || function (x) { return x; };
     var T = function (k) { return SABIT[k][dil]; }, D = duzen(ayar);
-    var model = { dil: dil, rtl: dil === 'ar', baslik: kirp(D.belge[dil]) || BASLIK.belge[dil], kurum: kirp(ayar && ayar.kurum && ayar.kurum[dil]), ust: [], bolum: [] };
+    var bAd = kirp(D.belge[dil]) || BASLIK.belge[dil];
+    var model = { dil: dil, rtl: dil === 'ar', baslik: D.belgeGoster ? bAd : '', belgeAdi: bAd, kurum: kirp(ayar && ayar.kurum && ayar.kurum[dil]), ust: [], bolum: [], alan: { tarih: null, sorumlu: null } };
     D.bilgi.forEach(function (b) {
       if (!b.aktif) return;
       var v = kirp(bilgiDeger(r, b.id));
-      if (b.tur === 'tarih') v = tarihYaz(v); else if (b.tur === 'metin' && b.id !== 'raporNo') v = cev(v);   // ad (uçak, sorumlu) da çevrilir: harf çevirisi
+      if (b.tur === 'tarih') v = tarihYaz(v); else if (b.tur === 'metin' && b.id !== 'raporNo' && ADLAR.indexOf(b.id) < 0) v = cev(v);   // adlar (uçak, sorumlu) yazıldığı gibi kalır
       if (b.id === 'ucak') v = v || '—';
-      if (v) model.ust.push([maddeAd(b, dil), v]);
+      if (b.id === 'tarih' && v) model.alan.tarih = v.replace(/\./g, '/');   // Word şablonundaki tarih alanı (gg/aa/yyyy)
+      if (b.id === 'sorumlu' && v) model.alan.sorumlu = v;                  // Word şablonundaki "raporu hazırlayan" alanı
+      if (v) model.ust.push([maddeAd(b, dil), v, b.id]);
     });
     D.bolum.forEach(function (m) {
       if (!m.aktif) return;
@@ -216,13 +222,9 @@
     });
     return model;
   }
-  /* özel adlar (uçak adı, denetleme sorumlusu): çevrilmez, hedef dilin yazısına aktarılır (harf çevirisi) */
+  /* özel adlar (uçak adı, denetleme sorumlusu): hiçbir dilde çevrilmez, kullanıcı nasıl yazdıysa öyle kalır (kullanıcı isteği) */
   var ADLAR = ['ucak', 'sorumlu'];
-  function cevrilecekAdlar(r, ayar) {
-    var out = [];
-    duzen(ayar).bilgi.forEach(function (b) { var v = kirp(bilgiDeger(r, b.id)); if (b.aktif && ADLAR.indexOf(b.id) >= 0 && v && /\p{L}/u.test(v) && out.indexOf(v) < 0) out.push(v); });
-    return out;
-  }
+  function cevrilecekAdlar() { return []; }
   /* bir rapordaki çevrilebilir serbest metinler (metin sütunları, not bölümleri, uçak adı, metin bilgi alanları) — yinelenenler bir kez */
   function cevrilecekler(r, ayar) {
     var out = [], gor = {}, D = duzen(ayar);
@@ -294,7 +296,7 @@
       '.bol.ard{margin-top:2.4mm}.bos{color:#444;font-style:italic}.mt{white-space:pre-wrap;border:.6pt solid #555;padding:2mm 2.4mm;min-height:10mm}' +
       '.kar{display:flex;align-items:center;gap:3mm;border:1pt solid #111;padding:3mm 3.4mm;font-weight:600;font-size:11.5pt;break-inside:avoid;page-break-inside:avoid}.kar.var{background:#fdecec;border-color:#a40000}' +
       '.kut{flex:0 0 auto;width:5.4mm;height:5.4mm;border:1.1pt solid #111;display:inline-flex;align-items:center;justify-content:center;font-size:12pt;line-height:1;font-family:"Segoe UI Symbol","DejaVu Sans",sans-serif;background:#fff}';
-    var h = '<!DOCTYPE html><html lang="' + model.dil + '" dir="' + (rtl ? 'rtl' : 'ltr') + '"><head><meta charset="utf-8"><title>' + esc(model.baslik) + '</title><style>' + css + '</style></head><body>';
+    var h = '<!DOCTYPE html><html lang="' + model.dil + '" dir="' + (rtl ? 'rtl' : 'ltr') + '"><head><meta charset="utf-8"><title>' + esc(model.belgeAdi || model.baslik) + '</title><style>' + css + '</style></head><body>';
     var sabit = Y.ilk && a.imgDiger ? a.imgDiger : a.img;   // her sayfada yinelenen antet (ilk sayfaya özel bölüm silinmiş hali)
     if (Y.mod === 'tam') h += '<div class="ant tam"><img src="' + esc(sabit) + '" alt=""></div>';
     if (Y.mod === 'ust' && a.img) h += '<div class="ant u"><img src="' + esc(sabit) + '" alt=""></div>';
@@ -304,8 +306,8 @@
       h += '<div class="ilk" style="height:' + (Y.ust - Y.ust2) + 'mm;margin:0 -' + Y.yan + 'mm"><img src="' + esc(a.imgIlk) + '" alt="" style="top:' + (Math.round((Y.ilk.bas - Y.ust2) * 10) / 10) + 'mm;height:' + (Y.ilk.son - Y.ilk.bas) + 'mm"></div>';
     }
     if (model.kurum) h += '<p class="kurum">' + esc(model.kurum) + '</p>';
-    h += '<h1>' + esc(model.baslik) + '</h1>';
-    h += '<table class="ust">' + model.ust.map(function (u) { return '<tr><td class="k">' + esc(u[0]) + '</td><td>' + esc(u[1]) + '</td></tr>'; }).join('') + '</table>';
+    if (model.baslik) h += '<h1>' + esc(model.baslik) + '</h1>';
+    if (model.ust.length) h += '<table class="ust">' + model.ust.map(function (u) { return '<tr><td class="k">' + esc(u[0]) + '</td><td>' + esc(u[1]) + '</td></tr>'; }).join('') + '</table>';
     model.bolum.forEach(function (b, bi) {
       if (b.tur === 'karar') {   // art arda gelen işaret kutuları tek "Karar" başlığı altında
         var ilk = !bi || model.bolum[bi - 1].tur !== 'karar';
@@ -353,7 +355,7 @@
   var api = { DILLER: DILLER, BASLIK: BASLIK, SABIT: SABIT, MODUL: MODUL, ALAN: ALAN, KOLON: KOLON, TUR: TUR, VARS_BILGI: VARS_BILGI, VARS_BOLUM: VARS_BOLUM, A4: A4, uid: uid, kirp: kirp,
     duzen: duzen, duzenYalin: duzenYalin, maddeAd: maddeAd, varsAd: varsAd, kolonAd: kolonAd, varsKolonAd: varsKolonAd, aktifKolon: aktifKolon, bilgiDeger: bilgiDeger,
     moduller: moduller, baslik: baslik, modulAcikMi: modulAcikMi, bosModul: bosModul,
-    yeniRapor: yeniRapor, duzelt: duzelt, satirDolu: satirDolu, tarihYaz: tarihYaz, bugun: bugun, siradakiNo: siradakiNo, belgeModeli: belgeModeli, cevrilecekler: cevrilecekler, cevrilecekAdlar: cevrilecekAdlar,
+    yeniRapor: yeniRapor, duzelt: duzelt, satirDolu: satirDolu, tarihYaz: tarihYaz, bugun: bugun, siradakiNo: siradakiNo, belgeModeli: belgeModeli, cevrilecekler: cevrilecekler, cevrilecekAdlar: cevrilecekAdlar, ADLAR: ADLAR,
     yerlesim: yerlesim, belgeHtml: belgeHtml, satirAyikla: satirAyikla };
   g.AC_MODEL = api;
   if (typeof module === 'object' && module.exports) module.exports = api;

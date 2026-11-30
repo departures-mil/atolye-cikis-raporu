@@ -20,7 +20,7 @@ function rapor() {
 async function xml(buf, f) { const z = await JSZip.loadAsync(buf); const x = z.file(f || 'word/document.xml'); return x ? x.async('string') : null; }
 
 test('DOCX: başlık, tablo ve işaretli karar belgede', async () => {
-  const buf = await B.docxUret(M.belgeModeli(rapor(), {}, 'tr'), {});
+  const buf = await B.docxUret(M.belgeModeli(rapor(), { duzen: { surum: 3, belgeGoster: true } }, 'tr'), {});
   const x = await xml(buf);
   ['Atölye Çıkış Denetim Raporu', 'Deneme Hava Aracı', 'Değiştirilen Parçalar', 'SHN1045', 'Pervane', 'Şirkete gönderilmesine karar verildi', '☑'].forEach((s) => assert.ok(x.includes(s), s));
   assert.ok(!x.includes('<w:bidi/>') && !x.includes('<w:bidiVisual/>'), 'Türkçe belge soldan sağa');
@@ -57,7 +57,7 @@ test('DOCX: Word şablonu antet — üstbilgi ve kenar boşlukları şablondan k
   const z = await JSZip.loadAsync(buf);
   const x = await z.file('word/document.xml').async('string');
   assert.ok(x.includes('Deneme Hava Aracı') && x.includes('SHN1045') && !x.includes('PRP-1045'), 'pasif P/N sütunu Word çıktısında da yok');
-  assert.ok(!x.includes('silinecek gövde metni'), 'şablonun boş gövde metni atılır');
+  assert.ok(x.includes('silinecek gövde metni') && x.indexOf('silinecek gövde metni') < x.indexOf('Deneme Hava Aracı'), 'şablonun gövdesi raporun başında kalır (yalnız 1. sayfa)');
   assert.ok(/<w:pgMar[^>]*w:top="2600"/.test(x) && /<w:headerReference/.test(x), 'şablonun bölüm ayarı korunur');
   const h = Object.keys(z.files).find((n) => /^word\/header\d*\.xml$/.test(n));
   assert.ok((await z.file(h).async('string')).includes('SABLON ANTET'));
@@ -84,4 +84,20 @@ test('DOCX: ilk sayfaya özel antet — ilk sayfa farklı üstbilgi, sonraki say
   assert.ok(new RegExp('<w:pgMar[^>]*w:top="' + Math.round(44 * 56.6929) + '"').test(x), 'üst boşluk sonraki sayfalara göre');
   assert.ok(x.includes('w:line="' + Math.round(36 * 56.6929) + '" w:lineRule="exact"'), 'ilk sayfada içerik bölümün altından başlar');
   assert.strictEqual(Object.keys(z.files).filter((n) => /^word\/header\d*\.xml$/.test(n)).length, 2);
+});
+
+test('DOCX: şablondaki tarih ve "raporu hazırlayan" alanları doldurulur ya da satırı kaldırılır; tabloda yinelenmez', async () => {
+  const sdt = (tag, alias, ic, tarih) => '<w:sdt><w:sdtPr><w:alias w:val="' + alias + '"/><w:tag w:val="' + tag + '"/><w:showingPlcHdr/>' + (tarih ? '<w:date><w:dateFormat w:val="dd/MM/yyyy"/></w:date>' : '<w:text/>') +
+    '</w:sdtPr><w:sdtContent><w:r><w:rPr><w:rStyle w:val="PlaceholderText"/><w:color w:val="808080"/></w:rPr><w:t>' + ic + '</w:t></w:r></w:sdtContent></w:sdt>';
+  const govde = '<w:p><w:r><w:t>BESMELE</w:t></w:r></w:p><w:p><w:r><w:t>التاريخ: </w:t></w:r>' + sdt('ReportDate', 'التاريخ', '../../....', true) + '</w:p>' +
+    '<w:p><w:pPr><w:jc w:val="right"/></w:pPr><w:r><w:t>معدّ التقرير: </w:t></w:r>' + sdt('ReportAuthor', 'معد التقرير', 'اكتب اسم معد التقرير') + '</w:p><w:p><w:r><w:t>التقرير</w:t></w:r></w:p><w:p/><w:p><w:pPr><w:bidi/></w:pPr></w:p>';
+  const g1 = B.sablonGovdesi(govde, { tarih: '30/11/2026', sorumlu: null });
+  assert.ok(g1.xml.includes('30/11/2026') && !g1.xml.includes('../../....') && !g1.xml.includes('showingPlcHdr') && !g1.xml.includes('PlaceholderText'), 'tarih dolduruldu, yer tutucu biçimi kalktı');
+  assert.ok(!g1.xml.includes('معدّ التقرير') && !g1.xml.includes('اكتب اسم'), 'kapalı alanın satırı kaldırıldı');
+  assert.ok(g1.xml.includes('BESMELE') && g1.xml.includes('التقرير'));
+  assert.ok(/التقرير<\/w:t><\/w:r><\/w:p>$/.test(g1.xml), 'sondaki boş paragraflar atıldı');
+  assert.deepStrictEqual(g1.dolan, { tarih: true });
+  const g2 = B.sablonGovdesi(govde, { tarih: '30/11/2026', sorumlu: 'ابو مصعب التركي' });
+  assert.ok(g2.xml.includes('معدّ التقرير: ') && g2.xml.includes('ابو مصعب التركي'));
+  assert.deepStrictEqual(g2.dolan, { tarih: true, sorumlu: true });
 });

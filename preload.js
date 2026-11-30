@@ -24,6 +24,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     pdf: (html) => ipcRenderer.invoke('belge:pdf', html),
     yazdir: (html) => ipcRenderer.invoke('belge:yazdir', html),
     docx: (o) => ipcRenderer.invoke('belge:docx', o),
+    docxPdf: (veri) => ipcRenderer.invoke('belge:docxPdf', veri),
     kaydet: (o) => ipcRenderer.invoke('belge:kaydet', o),
     ac: (p) => ipcRenderer.invoke('belge:ac', p)
   },

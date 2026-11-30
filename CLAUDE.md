@@ -12,6 +12,9 @@
   (`rapor.moduller[id].acik`). v1.0.0 ayarları (`ortak.baslik`, `ortak.ozel`, `ortak.varsayilan`) ilk okumada düzene taşınır. Ortak ayar `_ayar` kimlikli
   tek kayıt olarak raporlarla birlikte eşitlenir.
 - Antet: görsel / PDF / Word kabul edilir, bu bilgisayarda PNG olarak saklanır (`%APPDATA%\AtolyeCikisRaporu\antetler`), eşitlenmez.
+  Word antet (şablon): rapor şablonun İÇİNE yazılır (`belge.js` → `sablonaYaz`): üstbilgi/altbilgi her sayfada, şablon gövdesi (besmele, tarih,
+  "raporu hazırlayan", başlık) yalnız 1. sayfada; tarih / hazırlayan içerik denetimleri (ReportDate / ReportAuthor) rapordan doldurulur, alan kapalıysa
+  satırı kaldırılır. PDF ve önizleme bu Word belgesinden LibreOffice / Word ile üretilir (`belge:docxPdf`); çevirici yoksa görsel yoluna düşülür.
   Tam sayfa antette içerik alanı kendiliğinden ölçülür (`antet.js` → `tamSayfaBosluk`). İlk sayfaya özel bölüm (besmele ve altındaki satırlar gibi;
   `antet.ilk / ilkBas / ilkSon`) ayırıcı çizgiye göre bulunur (`ilkSayfaBul`): PDF'te akış içinde yalnız 1. sayfada, Word'de "ilk sayfa farklı" üstbilgi. Word antet: DOCX çıktısı şablonun üzerine yazılır;
   PDF için görünüm LibreOffice ya da Word ile çıkarılır, ikisi de yoksa üstbilgi/altbilgi görselleri kullanılır.
@@ -23,6 +26,7 @@
 - Eşitleme kuralı: hiçbir kayıt silinmez / üstüne yazılmaz (`FC.lanMerge`); kaybeden hal çakışma yedeğine düşer. Rapor "silme" = arşivleme.
 - Terimler resmî havacılık bakım dilindedir (tr/en/ar); çeviri sözlüğü `www/zeka.js` → `TERIM`.
 - Otomatik çeviri (kullanıcı isteği: "her şeyi çevir"): rapor ekranı girdileri arayüz dilinde, önizleme / PDF / Word rapor dilinde gösterilir. Çeviriler raporda
-  `r.ceviri[dil][kaynak]` olarak saklanır (eşitlenir) + yerel bellek. Uçak ve sorumlu adı harf çevirisi; kodlar çevrilmez. Girdiler genelde Türkçe ve Türkçe
-  harfsiz büyük harfle yazılır ("OSD TELEF OLMUS"): harf/İngilizce sözcük yoksa kaynak dil Türkçe sayılır. Ayarlar → Rapor varsayılanları'ndan kapatılır.
+  `r.ceviri[dil][kaynak]` olarak saklanır (eşitlenir) + yerel bellek. Kodlar çevrilmez; uçak ve kişi adları HİÇ çevrilmez (kullanıcı isteği). Girdiler genelde Türkçe ve Türkçe
+  harfsiz büyük harfle yazılır ("OSD TELEF OLMUS"): harf/İngilizce sözcük yoksa kaynak dil Türkçe sayılır. Belge başlığı ve "Denetleme Sorumlusu"
+  satırı varsayılan kapalı (düzen.surum 3 geçişi). Ayarlar → Rapor varsayılanları'ndan kapatılır.
 - Test: `npm test`. Yayın: `node tools/surum.js X.Y.Z` + release-notes.json, main'e gönder → CI yeni sürümü kendiliğinden yayınlar.

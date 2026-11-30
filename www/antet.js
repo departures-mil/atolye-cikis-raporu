@@ -26,8 +26,20 @@
   async function belgeIcin(a) {
     if (!a) return { mod: 'yok' };
     var d = await dosyalar(a.id);
+    if (a.ilk === undefined && d.img && !a.ilkDenendi) a = await eskiAntetIlk(a, d);
     var o = { mod: a.mod, img: d.img, altImg: d.altImg, ust: a.ust, alt: a.alt, yan: a.yan, ustY: a.ustY, altY: a.altY, ilk: a.ilk, ilkBas: a.ilkBas, ilkSon: a.ilkSon };
     return Object.assign(o, await turev(a, o));
+  }
+  /* v1.0.1'den önce eklenen antetlerde ilk sayfaya özel bölüm aranmamıştı: bir kez aranır, bulunursa açılır ve kaydedilir */
+  async function eskiAntetIlk(a, d) {
+    var y = Object.assign({}, a, { ilkDenendi: true });
+    try {
+      var cv = tuvale(await gorselYukle(d.img), GENISLIK);
+      var t = taslak(cv);
+      if (t.ilk && t.mod === a.mod) { y.ilk = true; y.ilkBas = t.ilkBas; y.ilkSon = t.ilkSon; if (a.mod === 'tam' && (a.ust || 0) < t.ilkSon + 4) y.ust = Math.ceil(t.ilkSon + 4); }
+    } catch (e) { }
+    K.ayarYaz({ antetler: liste().map(function (x) { return x.id === a.id ? y : x; }) });
+    return y;
   }
   /* ilk sayfaya özel bölüm: imgIlk = o bölümün kesiti (yalnız 1. sayfada), imgDiger = o bölümü silinmiş antet (bütün sayfalarda).
      Silinen şerit, antetin boş içerik alanından (filigran / desen varsa onunla) doldurulur; yoksa beyaz. */
@@ -283,7 +295,7 @@
       }
       if (a.docx) {
         form.appendChild(K.alan(t('ac.a.word'), K.secim([['sablon', t('ac.a.word.sablon')], ['gorsel', t('ac.a.word.gorsel')]], a.wordGorsel ? 'gorsel' : 'sablon', function (v) { a.wordGorsel = v === 'gorsel'; cizForm(); })));
-        form.appendChild(el('div.notice.info', { text: a.ilk && !a.wordGorsel ? t('ac.a.wordIlk') : a.wordGorsel ? t('ac.a.word.gorselM') : t('ac.a.docxNot') }));
+        form.appendChild(el('div.notice.info', { text: a.wordGorsel ? t('ac.a.word.gorselM') : t('ac.a.docxNot') }));
       }
     }
     cizForm(); cizOn();

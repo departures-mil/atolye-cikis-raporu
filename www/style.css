@@ -192,3 +192,5 @@ tr.ac-d-alt td { padding-bottom: 6px; }
 .ac-cev-durum a { color: inherit; text-decoration: underline; }
 .ac-spin.kucuk { display: inline-block; width: 12px; height: 12px; border-width: 2px; margin-inline-end: 6px; vertical-align: -2px; }
 input.ac-cevrili, textarea.ac-cevrili { border-style: dashed; }
+.ac-d-belgeAc { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; }
+.ac-islem .icon-btn.ac-sil-btn:hover { color: var(--danger-text); border-color: var(--danger-line); background: var(--danger-soft); }
