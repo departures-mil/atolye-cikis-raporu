@@ -1,0 +1,57 @@
+name: Sürüm hazırla ve yayınla
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Yeni sürüm (X.Y.Z)'
+        required: true
+        type: string
+      tr:
+        description: Türkçe sürüm notu
+        type: string
+        required: true
+      en:
+        description: İngilizce not (boşsa Türkçe)
+        type: string
+      ar:
+        description: Arapça not (boşsa Türkçe)
+        type: string
+      publish:
+        description: main dalına yaz ve yayın sürecini başlat
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Sürümü hazırla ve doğrula
+        env:
+          VERSION: ${{ inputs.version }}
+          TR: ${{ inputs.tr }}
+          EN: ${{ inputs.en }}
+          AR: ${{ inputs.ar }}
+        run: |
+          node tools/yayin.js "$VERSION" "$TR" "$EN" "$AR"
+          git diff --stat
+      - name: Sürümü kaydet ve release iş akışını çalıştır
+        if: inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add package.json package-lock.json release-notes.json www/surum.js
+          git commit -m "v$(node -p 'require("./package.json").version')"
+          git push origin HEAD:main
+          # GITHUB_TOKEN ile gönderim push iş akışını kendiliğinden tetiklemez.
+          gh workflow run release.yml --ref main

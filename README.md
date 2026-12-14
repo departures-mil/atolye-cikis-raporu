@@ -30,9 +30,35 @@ dosyasını indirip açın. Sonraki sürümler programın içinden gelir.
 npm ci
 npm start          # geliştirme penceresi
 npm test           # model, belge ve dil testleri, Wi-Fi taşıyıcısı, Electron uçtan uca testi
-node tools/surum.js 1.0.1   # sürümü değiştirir (package.json + www/surum.js); release-notes.json'a notu ekleyin
-git tag v1.0.1 && git push --tags   # CI: test → kurulum + app.asar → yamalar → GitHub Release
 ```
+
+## Windows sürümü yayınlama
+
+Değişiklikleri önce main dalına kaydedin. Aynı sürümü iki yerden başlatmayın.
+
+### GitHub üzerinden
+
+[Actions → Sürüm hazırla ve yayınla](../../actions/workflows/yayin.yml) ekranında Run workflow ile main dalını seçin.
+Yeni sürüm numarasını ve Türkçe notu girin. Diğer diller boşsa Türkçe not kullanılır.
+Yayın kutusu kapalıyken yalnızca hazırlık denenir. Yayın için kutuyu işaretleyip çalıştırın.
+
+### Laptop veya Codex üzerinden
+
+Güncel, temiz main dalında Node.js 22 ile çalıştırın. Örnekteki sürümü ve notları değiştirin.
+
+```sh
+git pull --ff-only
+node tools/yayin.js 1.0.6 "Türkçe not" "English note" "ملاحظات"
+git diff --stat
+git add package.json package-lock.json release-notes.json www/surum.js
+git commit -m "v1.0.6"
+git push origin main
+```
+
+İki yöntem de [release](../../actions/workflows/release.yml) sürecine bağlanır.
+Testler ve Windows derlemesi başarılı olunca kurulum, uygulama ve güncelleme dosyaları GitHub Releases alanına yüklenir.
+Sürüm main dalına yazıldığı halde release başlamadıysa release ekranından Run workflow ile main dalını seçin.
+Yayımlanan sürümü tekrar kullanmayın. Merkezi depo kayıtlı sürümleri saatlik olarak eşitler.
 
 Ortak çekirdek (`cekirdek/`, `www/cekirdek/`) [ortak-cekirdek](https://github.com/departures-mil/ortak-cekirdek) deposundan
 kopyalanır; burada değiştirilmez. Sürümü `cekirdek/VERSION` dosyasındadır.
