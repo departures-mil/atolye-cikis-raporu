@@ -1,9 +1,9 @@
 /* OTOMATİK: node tools/surum.js (kaynak: package.json + release-notes.json). Elle düzenlemeyin. */
 window.APP_RELEASE = {
- "version": "1.0.5",
+ "version": "1.0.6",
  "notes": {
-  "tr": "Çevrimdışı paketler (OCR, NLLB-200, TranslateGemma) artık bütün programlarda tek indirme: bir program bir paketi indirirken öbür programlar aynı dosyayı ikinci kez indirmez; Ayarlar'daki «Çevrimdışı yapay zekâ» kartında o indirmenin yüzdesi, inen/toplam MB, kalan MB, hız ve süresi «Başka programda iniyor» diye görünür. İndirme bitince bütün programlarda paket kendiliğinden «Kurulu» olur.",
-  "en": "Offline packs (OCR, NLLB-200, TranslateGemma) are now downloaded once for all programs: while one program downloads a pack, the others never download the same files again; their «Offline AI» card in Settings shows that download's percentage, downloaded/total MB, MB left, speed and time as «Downloading in another program». When it finishes, the pack shows as «Installed» in every program.",
-  "ar": "أصبحت الحزم دون اتصال (OCR وNLLB-200 وTranslateGemma) تُنزَّل مرة واحدة لجميع البرامج: عندما ينزّل برنامج حزمةً لا تنزّل البرامج الأخرى الملفات نفسها مرة ثانية، وتعرض بطاقة «الذكاء الاصطناعي دون اتصال» في الإعدادات نسبة ذلك التنزيل والميغابايتات المنزّلة/الإجمالية والمتبقية والسرعة والوقت تحت عنوان «يجري التنزيل في برنامج آخر». وعند الانتهاء تظهر الحزمة «مثبَّتة» في كل البرامج."
+  "tr": "Windows uygulamasında Ctrl+F ile ekrandaki kelimeleri arayabilirsiniz.",
+  "en": "Use Ctrl+F to find words on the current screen in the Windows app.",
+  "ar": "يمكنك البحث عن الكلمات في الشاشة الحالية لتطبيق ويندوز باستخدام Ctrl+F."
  }
 };
