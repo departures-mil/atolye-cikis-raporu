@@ -1,4 +1,9 @@
 {
+  "1.0.7": {
+    "tr": "İki çıkış raporunu karşılaştırın.",
+    "en": "Compare two dispatch reports.",
+    "ar": "قارن بين تقريري خروج."
+  },
   "1.0.6": {
     "tr": "Windows uygulamasında Ctrl+F ile ekrandaki kelimeleri arayabilirsiniz.",
     "en": "Use Ctrl+F to find words on the current screen in the Windows app.",

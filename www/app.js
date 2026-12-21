@@ -214,6 +214,55 @@
     if (y.moduller.karar) y.moduller.karar.isaretli = false;
     S.kayit.push(y); changed('kayit'); ui.toast(t('ac.l.cogaltildi')); go('duzenle', { id: y.id });
   }
+  function raporlariKarsilastir() {
+    var reports = canli().slice().sort(function (a, b) { return String(b.tarih).localeCompare(String(a.tarih)) || String(b.no).localeCompare(String(a.no)); });
+    if (reports.length < 2) { ui.toast(t('ac.cmp.need')); return; }
+    var options = reports.map(function (r) { return [r.id, [r.no, M.tarihYaz(r.tarih), r.ucak].filter(Boolean).join(' · ')]; });
+    var out = el('div', { 'aria-live': 'polite' });
+    var before = secim(options, reports[1].id, draw), after = secim(options, reports[0].id, draw);
+    var body = el('div', null, [el('div.ac-toolbar', null, [alan(t('ac.cmp.before'), before), alan(t('ac.cmp.after'), after)]), out]);
+    function rows(r, id) {
+      var section = r.moduller[id];
+      if (!section || !section.acik || !Array.isArray(section.satir)) return [];
+      return section.satir.map(function (item) {
+        return Object.keys(item).sort().map(function (key) { return [key, M.kirp(item[key])]; }).filter(function (entry) { return entry[1]; });
+      }).filter(function (entry) { return entry.length; });
+    }
+    function unmatched(a, b) {
+      var counts = new Map();
+      b.forEach(function (row) { var key = JSON.stringify(row); counts.set(key, (counts.get(key) || 0) + 1); });
+      return a.filter(function (row) {
+        var key = JSON.stringify(row), count = counts.get(key) || 0;
+        if (count) counts.set(key, count - 1);
+        return count === 0;
+      });
+    }
+    function draw() {
+      var a = reports.find(function (r) { return r.id === before.value; });
+      var b = reports.find(function (r) { return r.id === after.value; });
+      out.replaceChildren();
+      if (a === b) { out.textContent = t('ac.cmp.need'); return; }
+      var modules = M.duzen(S.ortak).bolum;
+      var ids = new Set(Object.keys(a.moduller).concat(Object.keys(b.moduller)));
+      ids.forEach(function (id) {
+        if (id === 'seri') return;
+        var left = rows(a, id), right = rows(b, id), removed = unmatched(left, right), added = unmatched(right, left);
+        if (!removed.length && !added.length) return;
+        var module = modules.find(function (m) { return m.id === id; });
+        function list(items) {
+          return items.length ? el('ul', null, items.map(function (row) {
+            return el('li', { dir: 'auto', text: row.map(function (entry) { return entry[1]; }).join(' · ') });
+          })) : el('span.muted', { text: '—' });
+        }
+        out.appendChild(el('section.card', null, [el('h3', { text: module ? M.maddeAd(module, lang()) : id }),
+          el('table.ac-table', null, [el('thead', null, [el('tr', null, [el('th', { text: t('ac.cmp.before') }), el('th', { text: t('ac.cmp.after') })])]),
+            el('tbody', null, [el('tr', null, [el('td', null, [list(removed)]), el('td', null, [list(added)])])])])]));
+      });
+      if (!out.childElementCount) out.textContent = t('ac.cmp.same');
+    }
+    draw();
+    ui.modal({ title: t('ac.cmp.title'), body: body, cls: 'wide' });
+  }
   function pRaporlar(c) {
     var ara = el('input.ac-ara', { type: 'search', placeholder: t('ac.l.ara'), value: araMetin, dir: 'auto' });
     var gov = el('div.ac-liste');
@@ -262,6 +311,7 @@
     }
     ara.addEventListener('input', function () { araMetin = ara.value.trim(); ciz(); });
     c.appendChild(el('div.ac-toolbar', null, [el('div.ac-ara-wrap', { html: icon('search') }, [ara]), sekme,
+      el('button.btn', { type: 'button', text: t('ac.cmp.title'), disabled: canli().length < 2, onclick: raporlariKarsilastir }),
       el('button.btn.primary', { type: 'button', 'data-fc-track': 'ac.l.yeni', html: icon('arti') + esc(t('ac.l.yeni')), onclick: yeni })]));
     c.appendChild(gov);
     ciz();
@@ -295,6 +345,22 @@
       el('button.btn.small.ghost', { type: 'button', html: icon('geri') + esc(t('ac.e.geri')), onclick: function () { go('raporlar'); } }),
       el('span.ac-cev-durum', { id: 'acCevDurum', hidden: true, 'aria-live': 'polite' }),
       el('span.fc-spacer'),
+      el('button.btn', { type: 'button', id: 'acParcaEkleri', text: t('ac.ek.baslik'), onclick: function () {
+        var parcalar = new Set();
+        mods.forEach(function (m) {
+          var x = r.moduller[m.id];
+          if (!x || !x.acik || !Array.isArray(x.satir)) return;
+          x.satir.forEach(function (q) {
+            var parca = [q.ad, q.pn, q.sn || q.no].map(M.kirp).filter(Boolean).join(' · ');
+            if (parca) parcalar.add(parca);
+          });
+        });
+        ACParcaEkleri.ac(r, Array.from(parcalar), function () {
+          if (acik !== r) return false;
+          if (taslak) { dokun(); persist(); }
+          return true;
+        });
+      } }),
       el('button.btn.primary', { type: 'button', 'data-fc-track': 'ac.e.onizle', html: icon('goz') + esc(t('ac.e.onizle')), onclick: function () { if (AC.onizle) AC.onizle.ac(r); } })
     ]);
     c.appendChild(bar);

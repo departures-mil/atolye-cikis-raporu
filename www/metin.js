@@ -246,7 +246,28 @@
     'ac.r.otoCevir': ["Girdileri kendiliğinden çevir (ekranda arayüz diline, önizlemede ve dosyada rapor diline)", "Translate entries automatically (on screen into the interface language, in the preview and files into the report language)", "ترجمة الإدخالات تلقائيًا (على الشاشة إلى لغة الواجهة، وفي المعاينة والملفات إلى لغة التقرير)"],
     'ac.r.otoCevirM': ["Parça adları, açıklamalar, notlar, uçak adı, sorumlu adı ve eklediğiniz başlıklar çevrilir; kişi ve uçak adları harf çevirisiyle yazılır. Kodlar ve numaralar değişmez. Önce çevrim içi yapay zekâ, yoksa çevrimdışı paket kullanılır; çeviriler raporla birlikte saklanır.", "Part names, remarks, notes, the aircraft name, the officer's name and the headings you added are translated; person and aircraft names are transliterated. Codes and numbers do not change. Online AI is used first, otherwise the offline package; translations are stored with the report.", "تُترجم أسماء القطع والملاحظات واسم الطائرة واسم المسؤول والعناوين التي أضفتها؛ وتُكتب أسماء الأشخاص والطائرات بالنقل الحرفي. لا تتغير الرموز والأرقام. يُستخدم الذكاء الاصطناعي عبر الإنترنت أولًا، وإلا فالحزمة غير المتصلة؛ وتُحفظ الترجمات مع التقرير."],
     'ac.d.belgeGoster': ["Belge başlığını çıktıda göster", "Show the document title in the output", "إظهار عنوان المستند في الملف"],
-    'ac.l.sil': ["Sil", "Delete", "حذف"]
+    'ac.l.sil': ["Sil", "Delete", "حذف"],
+    'ac.ek.baslik': ['Parça fotoğrafları ve etiketleri', 'Part photos and labels', 'صور القطع وتسمياتها'],
+    'ac.ek.parca': ['Parça', 'Part', 'القطعة'],
+    'ac.ek.bagimsiz': ['Rapora genel ek', 'Report attachment', 'مرفق عام للتقرير'],
+    'ac.ek.etiket': ['Parça etiketi', 'Part label', 'تسمية القطعة'],
+    'ac.ek.foto': ['Fotoğraf', 'Photo', 'صورة'],
+    'ac.ek.kamera': ['Fotoğraf çek', 'Take photo', 'التقط صورة'],
+    'ac.ek.acFoto': ['Fotoğrafı aç', 'Open photo', 'افتح الصورة'],
+    'ac.ek.yerel': ['Ekler bu cihazda saklanır ve çevrimdışı açılır.', 'Attachments stay on this device and open offline.', 'تُحفظ المرفقات على هذا الجهاز وتُفتح دون اتصال.'],
+    'ac.ek.bos': ['Bu raporda henüz ek yok.', 'This report has no attachments yet.', 'لا توجد مرفقات لهذا التقرير بعد.'],
+    'ac.ek.kaydet': ['Eki kaydet', 'Save attachment', 'احفظ المرفق'],
+    'ac.ek.kaydedildi': ['Ek kaydedildi.', 'Attachment saved.', 'تم حفظ المرفق.'],
+    'ac.ek.zorunlu': ['Bir etiket yazın veya fotoğraf seçin.', 'Enter a label or choose a photo.', 'أدخل تسمية أو اختر صورة.'],
+    'ac.ek.fotoHata': ['Fotoğraf açılamadı. En fazla 24 MB boyutunda bir görsel seçin.', 'The photo could not be opened. Choose an image up to 24 MB.', 'تعذّر فتح الصورة. اختر صورة لا يتجاوز حجمها 24 ميغابايت.'],
+    'ac.ek.hata': ['Cihazdaki eklere erişilemedi.', 'Could not access attachments on this device.', 'تعذّر الوصول إلى المرفقات على هذا الجهاز.'],
+    'ac.ek.sil': ['Eki sil', 'Delete attachment', 'احذف المرفق'],
+    'ac.ek.silSor': ['Bu ek cihazdan silinsin mi?', 'Delete this attachment from this device?', 'هل تريد حذف هذا المرفق من الجهاز؟'],
+    'ac.cmp.title': ['Raporları karşılaştır', 'Compare reports', 'مقارنة التقارير'],
+    'ac.cmp.before': ['Önceki rapor', 'Earlier report', 'التقرير السابق'],
+    'ac.cmp.after': ['Sonraki rapor', 'Later report', 'التقرير اللاحق'],
+    'ac.cmp.need': ['İki farklı rapor seçin.', 'Choose two different reports.', 'اختر تقريرين مختلفين.'],
+    'ac.cmp.same': ['Parça listelerinde değişiklik yok.', 'No changes in the parts lists.', 'لا تغييرات في قوائم القطع.']
   };
   var D = { tr: {}, en: {}, ar: {} };
   Object.keys(M).forEach(function (k) { D.tr[k] = M[k][0]; D.en[k] = M[k][1]; D.ar[k] = M[k][2]; });
